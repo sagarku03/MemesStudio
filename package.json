@@ -1,7 +1,7 @@
 {
   "name": "memes-studio",
-  "version": "4.0.1",
-  "description": "Autonomous Indian Viral Meme & CapCut-Style Pro Reels Studio v4.0 — Creator workflow with local mobile asset scanner (/sdcard/A1 Memes, Insta Music, SFX), automatic FFmpeg Beat-Drop Sync, Black-Letterbox 9:16 Pro Reels with Bottom-Left Reaction Cutouts & Hinglish Top Captions, Browser Stream Downloader, Tweet/Chat/Carousel formats, and 2025-2026 Instagram SEO.",
+  "version": "5.0.0",
+  "description": "Autonomous Indian Viral Meme & CapCut-Style Pro Reels Studio v5.0 — 60fps (1080p/2K/4K) Black-Letterbox 9:16 Reels, Pure White Top Captions, Alpha-Trimmed Flush Bottom-Left Reaction Cutouts, Automatic Song Beat-Drop Sync, Recursive Phone Vaults Scanner, A1 Memes Cutaways, Browser Stream Downloader, and 2025-2026 Instagram SEO.",
   "type": "module",
   "main": "renderer.mjs",
   "bin": {

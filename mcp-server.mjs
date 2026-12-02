@@ -40,7 +40,7 @@ try {
 
 const EMOJI_ENUM = [
   'joy', 'sob', 'skull', 'drool', 'smirk', 'fire', 'eyes', 'money', 'devil', 'flushed',
-  'clown', 'hundred', 'mindblown', 'brokenheart', 'pointright'
+  'clown', 'hundred', 'mindblown', 'brokenheart', 'pointright', 'none'
 ];
 
 const TOOLS = [
@@ -306,11 +306,11 @@ const TOOLS = [
   },
   {
     name: 'meme_scan_local_assets',
-    description: 'Scan the creator mobile folders (/sdcard/A1 Memes, /sdcard/Insta Music, /sdcard/Insta Music 2.0, /sdcard/A1 Memes/Memes Songs, /sdcard/A1 Memes/Memes Sound Effects, /sdcard/Download) for cutout meme PNG stickers, songs, SFX, meme video clips, and downloaded reels.',
+    description: 'Recursively scan creator mobile vaults (/sdcard/A1 Memes, /sdcard/Documents/Sagar Memes, /sdcard/Insta Music*, /sdcard/Editing/Music, /sdcard/Editing/Sound Effects, /sdcard/Editing/Materials/Animeted Emoji, /sdcard/Download, Fonts) for reaction cutouts, animated emojis, songs, SFX, meme clips, and downloaded reels.',
     inputSchema: {
       type: 'object',
       properties: {
-        category: { type: 'string', enum: ['all', 'stickers', 'songs', 'sfx', 'clips', 'downloads'], default: 'all' },
+        category: { type: 'string', enum: ['all', 'stickers', 'animated_emojis', 'songs', 'sfx', 'clips', 'downloads', 'fonts'], default: 'all' },
         query: { type: 'string', description: 'Optional keyword filter (e.g. "superstar", "suspense", "picsart")' },
         limit: { type: 'number', default: 25 },
         sort_by: { type: 'string', enum: ['priority', 'newest'], default: 'priority' }
@@ -346,32 +346,41 @@ const TOOLS = [
   },
   {
     name: 'meme_render_reel_pro',
-    description: 'Render the creator signature CapCut-Style Pro Meme Reel (1080x1920 9:16): pure black #000000 canvas, smart cropped & centered muted video, bold white Hinglish/Hindi top caption + Twemoji, bottom-left transparent reaction cutout PNG (auto-picked from /sdcard/A1 Memes if omitted), and automatic Beat-Drop synced song hitting exact video_twist_sec!',
+    description: 'Render creator exact CapCut-Style Pro Meme Reel v5.0 (60fps 1080p/2K/4K 9:16): pure black #000000 canvas, full-width centered muted video, bold pure white Hinglish caption + Twemoji on black bar (NO grey pill by default), alpha-trimmed bottom-left reaction cutout flush inside video corner, auto Beat-Drop synced song hitting exact video_twist_sec, SFX cue, and optional A1 Memes video cutaway.',
     inputSchema: {
       type: 'object',
       properties: {
         video_path: { type: 'string', description: 'Absolute path of downloaded raw video reel' },
-        caption_text: { type: 'string', description: 'Punchy Hinglish/Hindi top caption placed above video (e.g. "ATM card ka kya")' },
+        caption_text: { type: 'string', description: 'Punchy Hinglish/Hindi top caption placed directly on top black bar above video (e.g. "ATM card ka kya")' },
         emoji: { type: 'string', enum: EMOJI_ENUM, default: 'joy' },
-        sticker_path: { type: 'string', description: 'Optional bottom-left reaction cutout PNG path (auto-picks from /sdcard/A1 Memes if omitted)' },
-        sticker_query: { type: 'string', description: 'Optional keyword to match sticker filename' },
+        sticker_path: { type: 'string', description: 'Optional bottom-left reaction cutout PNG path (auto-picks from A1 Memes if omitted)' },
+        sticker_query: { type: 'string', description: 'Optional keyword to match sticker filename, or "none" to disable' },
+        sticker_align: { type: 'string', enum: ['flush_bottom_left', 'overlap'], default: 'flush_bottom_left' },
         song_path: { type: 'string', description: 'Optional MP3 song path from mobile songs folders' },
         song_query: { type: 'string', description: 'Optional keyword to match song filename (e.g. "superstar", "hukum")' },
-        video_twist_sec: { type: 'number', description: 'Exact timestamp in video (seconds) where the climax/twist happens so song beat drop lands right on it!' },
+        video_twist_sec: { type: 'number', description: 'Exact timestamp in video (seconds) where climax/twist happens so song beat drop lands right on it!' },
         song_drop_sec: { type: 'number', description: 'Optional explicit song beat-drop timestamp in seconds (auto-detected if omitted)' },
-        sfx_path: { type: 'string', description: 'Optional SFX file from /sdcard/A1 Memes/Memes Sound Effects/' },
+        sfx_path: { type: 'string', description: 'Optional SFX file from Sound Effects folders' },
+        sfx_query: { type: 'string', description: 'Optional SFX keyword to auto-pick from mobile Sound Effects folders (e.g. "whoosh", "hit", "suspense")' },
         sfx_at_sec: { type: 'number', description: 'Timestamp in seconds for SFX cue' },
+        cutaway_clip_path: { type: 'string', description: 'Optional meme reaction video .mp4 from A1 Memes to splice cleanly right after main clip' },
+        cutaway_clip_query: { type: 'string', description: 'Optional keyword to pick a meme reaction .mp4 clip (e.g. "salman", "rajpal")' },
+        cutaway_max_sec: { type: 'number', default: 3.5 },
         trim_start: { type: 'number', default: 0 },
-        trim_end: { type: 'number', description: 'Optional end time in seconds to cut boring tail' },
+        trim_end: { type: 'number', description: 'Optional end time in seconds to cut dead/non-engaging tail' },
         crop_top_pct: { type: 'number', default: 0 },
         crop_bottom_pct: { type: 'number', default: 0 },
         crop_left_pct: { type: 'number', default: 0 },
         crop_right_pct: { type: 'number', default: 0 },
         auto_crop_black_bars: { type: 'boolean', default: true },
+        fit_mode: { type: 'string', enum: ['capcut_fullwidth', 'contain'], default: 'capcut_fullwidth' },
+        vertical_focus: { type: 'number', description: '0.0=top, 0.5=center, 1.0=bottom when fitting tall source to 1080 full-width (default 0.38)', default: 0.38 },
         mute_original: { type: 'boolean', default: true },
-        caption_bg: { type: 'boolean', default: true },
+        caption_bg: { type: 'boolean', default: false },
         watermark: { type: 'string', default: '' },
-        fps: { type: 'number', default: 30 },
+        fps: { type: 'number', default: 60 },
+        quality_preset: { type: 'string', enum: ['1080p', '2k', '4k'], default: '1080p' },
+        audio_fade_out_sec: { type: 'number', default: 0.35 },
         topic: { type: 'string' },
         output_path: { type: 'string' }
       },
@@ -594,12 +603,17 @@ async function handleMcpRequest(req) {
               emoji: args.emoji || 'joy',
               stickerPath: args.sticker_path || null,
               stickerQuery: args.sticker_query || '',
+              stickerAlign: args.sticker_align || 'flush_bottom_left',
               songPath: args.song_path || null,
               songQuery: args.song_query || '',
               videoTwistSec: args.video_twist_sec ?? null,
               songDropSec: args.song_drop_sec ?? null,
               sfxPath: args.sfx_path || null,
+              sfxQuery: args.sfx_query || '',
               sfxAtSec: args.sfx_at_sec ?? null,
+              cutawayClipPath: args.cutaway_clip_path || null,
+              cutawayClipQuery: args.cutaway_clip_query || '',
+              cutawayMaxSec: args.cutaway_max_sec ?? 3.5,
               trimStart: args.trim_start || 0,
               trimEnd: args.trim_end ?? null,
               cropTopPct: args.crop_top_pct || 0,
@@ -607,10 +621,14 @@ async function handleMcpRequest(req) {
               cropLeftPct: args.crop_left_pct || 0,
               cropRightPct: args.crop_right_pct || 0,
               autoCropBlackBars: args.auto_crop_black_bars !== false,
+              fitMode: args.fit_mode || 'capcut_fullwidth',
+              verticalFocus: args.vertical_focus ?? 0.38,
               muteOriginal: args.mute_original !== false,
-              captionBg: args.caption_bg !== false,
+              captionBg: args.caption_bg === true,
               watermark: args.watermark || '',
-              fps: args.fps || 30,
+              fps: args.fps || 60,
+              qualityPreset: args.quality_preset || '1080p',
+              audioFadeOutSec: args.audio_fade_out_sec ?? 0.35,
               topic: args.topic || '',
               outputPath: args.output_path
             });
