@@ -7,4 +7,5 @@ Carousel_*
 *.mp4
 !assets/emojis/*.png
 assets/templates_cache.json
+assets/song_drops_cache.json
 assets/templates/

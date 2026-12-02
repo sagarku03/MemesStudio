@@ -1,118 +1,68 @@
-# 🚀 MemesStudio v3.0 — Autonomous Indian Viral Meme & Reels Studio
+# 🚀 MemesStudio v4.0 — Autonomous Indian Viral Meme & CapCut-Style Pro Reels Studio
 
-> **Real-time Google + Twitter/X Trends · 9:16 Video Reels (`zoompan`) · Tweet Cards · WhatsApp Fake Chats · 3-Panel Comics · Multi-Slide Carousels · Hindi Devanagari + Montserrat Black 900 · Free Template API · Instagram SEO & Graph API Publisher.**
+> **Built from Real Creator Workflow · Automatic Song Beat-Drop Sync · Mobile Assets Scanner (`A1 Memes`, `Insta Music`, SFX) · Black-Letterbox 9:16 Pro Reels · Browser Stream Downloader · Tweet/Chat/Carousel Formats · Hindi Devanagari + Montserrat Black 900 · 2025–2026 Instagram SEO.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-3.0.0-orange.svg)](https://github.com/sagarku03/MemesStudio/releases)
+[![Version](https://img.shields.io/badge/Version-4.0.0-orange.svg)](https://github.com/sagarku03/MemesStudio/releases)
 [![Auto Version](https://img.shields.io/badge/SemVer-Auto--Bump%20on%20Push-blue.svg)](https://github.com/sagarku03/MemesStudio/actions)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18-green.svg)](https://nodejs.org)
-[![MCP](https://img.shields.io/badge/Protocol-MCP%2015%20Tools-blue.svg)](https://modelcontextprotocol.io)
+[![MCP](https://img.shields.io/badge/Protocol-MCP%2019%20Tools-blue.svg)](https://modelcontextprotocol.io)
 
 ---
 
 ## ⚡ Zero-Friction One-Command Setup
 
-No manual configuration needed! The automated setup script handles everything:
-- ✅ **Dynamic Paths:** Auto-detects wherever the repo is cloned.
-- ✅ **Auto-Installs FFmpeg:** Detects Termux (`pkg install ffmpeg`), Debian/Ubuntu (`apt`), macOS (`brew`).
-- ✅ **Auto-Registers MCP:** Automatically adds `meme_studio_mcp` (15 tools) to `mcp_config.json`.
-- ✅ **Auto-Installs Skill:** Copies `SKILL.md` directly into agent skills directory.
-- ✅ **Creates Output Folders:** Ready-to-use `/sdcard/Download/Memes`, `Carousels/`, and `Reels/`.
-
-### 1️⃣ Option 1: One-Line Installer (Recommended)
 ```bash
 curl -sL https://raw.githubusercontent.com/sagarku03/MemesStudio/main/install.sh | bash
 ```
-
-### 2️⃣ Option 2: Clone & Run Setup
-```bash
-git clone https://github.com/sagarku03/MemesStudio.git
-cd MemesStudio
-./setup.sh
-```
+Or clone and run `./setup.sh`. Auto-installs FFmpeg, registers all **19 MCP tools**, installs `SKILL.md`, and creates `/sdcard/Download/Memes/` + `Carousels/` + `Reels/`.
 
 ---
 
-## 🔥 What's New in v3.0
+## 🔥 What's New in v4.0 (Creator's Exact Workflow Engine)
 
-- **🎬 9:16 Instagram Reel Video Memes (`meme_render_reel`):** Converts any meme into a 1080×1920 looping MP4 with smooth FFmpeg `zoompan` Ken Burns motion, Instagram safe-zone layout, and optional BGM/SFX audio (or silent MP4 ready for IG Trending Audio).
-- **🐦 X / Twitter Card Generator (`meme_render_tweet_card`):** Authentic Dark/Light tweet cards with circular avatar, verified blue badge, wrapped Hinglish/Hindi text, and bottom reaction image.
-- **💬 Fake Chat Generator (`meme_render_fake_chat`):** WhatsApp Dark, WhatsApp Light, and iMessage bubble templates with auto-wrapped bubbles + reaction photo.
-- **🎭 3-Panel Comic Layout (`meme_render_three_panel`):** Stacked 3-panel storytelling with heavy outlined captions.
-- **🇮🇳 Mixed Hindi (Devanagari) + Hinglish Auto-Wrap:** Powered by FFmpeg `libass` with bundled `Montserrat-Black` + `NotoSansDevanagari-Black` + `Inter` fonts — long captions wrap cleanly and Hindi never breaks!
-- **🌐 Free Template Library (`meme_fetch_templates` & `meme_download_template`):** Integrated with **Memegen.link** & **Imgflip** (zero auth required, 24h local cache).
-- **📈 2025–2026 Instagram SEO (`meme_generate_seo`):** Auto-generates DM-share trigger captions, **3–5 targeted hashtags** (no spam penalty), SEO alt-text, and saves `_caption.txt` sidecars.
-- **🤖 Daily Autopilot (`npm run autopilot`):** Automatically fetches live safe India trends, pulls matching templates, and renders both a 4:5 Post + 9:16 Reel + Caption file.
-- **📤 Instagram Graph API Publisher (`meme_publish_instagram`):** Direct publishing support for Images, Carousels (up to 10 slides), and Reels.
+- **🎬 CapCut-Style Pro Meme Reel Engine (`meme_render_reel_pro`):**
+  - **9:16 (`1080×1920`) Pure Solid Black `#000000` Canvas** with smart auto-cropped/trimmed action video centered full-width and original audio muted by default.
+  - **White Bold Hinglish/Hindi Caption + Color Twemoji** placed in the top black bar directly above the video.
+  - **Bottom-Left Reaction Meme PNG Cutout** auto-pulled from `/sdcard/A1 Memes/` overlapping the bottom-left edge of the video frame.
+- **🎵 Automatic Song Beat-Drop Detector & Sync (`meme_analyze_song_drop`):**
+  - Uses FFmpeg sub-bass RMS energy profiling (`<= 180Hz`) to locate the exact **Best Moment / Beat Drop** of any song in your phone folders.
+  - Automatically trims and aligns the song so its **Beat Drop lands on your video's exact twist/climax second (`video_twist_sec`)**!
+- **📂 Mobile Asset Scanner (`meme_scan_local_assets`):**
+  - Scans `/sdcard/A1 Memes/`, `/sdcard/A1 Memes/Memes Songs/`, `/sdcard/A1 Memes/Memes Sound Effects/`, `/sdcard/Insta Music/`, `/sdcard/Insta Music 2.0/`, `/sdcard/Fov Music/`, and `/sdcard/Download/`.
+- **⬇️ Browser-to-Download Video & DASH Stream Merger (`meme_download_from_stream`):**
+  - Downloads progressive MP4s or merges split Instagram DASH video+audio streams directly into `/sdcard/Download/` using FFmpeg.
+- **📱 Complete Creator SOP in `SKILL.md`:** Permanently encodes the step-by-step Instagram discovery rule (2-day-old + 1M+ views filter), video plot understanding before editing, dead-tail trimming, and beat-synced editing formula.
 
 ---
 
-## 🏗️ Architecture
+## 🏗️ v4.0 Architecture
 
 ```mermaid
 flowchart TD
-    subgraph Discovery ["1. Discovery & Templates"]
-        G["Google Trends India + Twitter/X"]
-        T["Memegen.link + Imgflip Templates"]
-    end
-
-    Discovery --> Core["renderer.mjs + libass + png-shapes"]
-
-    Core --> P1["4:5 Posts (Header / Tweet / Chat / 3-Panel / Split)"]
-    Core --> P2["Multi-Slide Carousels (1/N Badges)"]
-    Core --> P3["9:16 Video Reels (FFmpeg zoompan MP4)"]
-
-    P1 & P2 & P3 --> SEO["seo_helper.mjs (Caption + 3-5 Hashtags + Alt-Text)"]
-    SEO --> Export["/sdcard/Download/Memes/ + Reels/ + Carousels/"]
-    SEO --> Graph["ig_publisher.mjs (Optional Meta Graph API)"]
+    IG["1. Built-in Browser: Instagram 2-Day-Old & 1M+ Views Discovery"] --> DL["2. media_downloader.mjs -> /sdcard/Download/"]
+    DL --> Watch["3. AI Watches Video -> Finds Plot, Crops & Twist Timestamp"]
+    Assets["Local Phone Assets: A1 Memes PNGs + Insta Music + SFX"] --> Beat["4. beat-sync.mjs -> Auto-Detects Song Beat Drop"]
+    Watch --> Render["5. renderCapCutStyleReel (1080x1920 Black Letterbox)"]
+    Beat --> Render
+    Render --> Out["6. /sdcard/Download/Memes/Reels/ + SEO Caption (3-5 Hashtags)"]
 ```
 
 ---
 
-## 🛠️ Complete MCP Tools Reference (15 Tools)
+## 🛠️ Complete MCP Tools Reference (19 Tools)
 
 | Category | Tool Name | Purpose |
 | :--- | :--- | :--- |
-| **Trends** | `meme_fetch_all_trends` | Combined Google Trends + Twitter/X India trends |
-| **Trends** | `meme_fetch_india_trends` | Google Trends India real-time searches |
-| **Trends** | `meme_fetch_twitter_trends` | Twitter/X India trending hashtags |
-| **Templates** | `meme_fetch_templates` | Search 100+ free Memegen.link & Imgflip templates |
-| **Templates** | `meme_download_template` | Download blank template image locally |
-| **Posts** | `meme_render_yellow_header` | 1080×1350 Yellow/Dark/Light header meme (Hindi+English) |
-| **Posts** | `meme_render_tweet_card` | 1080×1350 X/Twitter card meme + verified badge |
-| **Posts** | `meme_render_fake_chat` | 1080×1350 WhatsApp / iMessage fake chat meme |
-| **Posts** | `meme_render_three_panel` | 1080×1350 3-panel stacked comic dialogue meme |
-| **Posts** | `meme_render_comparison` | 1080×1350 Left vs Right dual-column comparison |
-| **Posts** | `meme_render_split` | 1080×1350 Top vs Bottom split meme |
-| **Albums** | `meme_render_carousel` | 2–20 slide swipeable carousel album (`1/N` badges) |
-| **Video** | `meme_render_reel` | 1080×1920 9:16 MP4 video meme with `zoompan` + audio |
-| **Growth** | `meme_generate_seo` | DM-share caption, 3–5 hashtags, alt-text & IST windows |
-| **Publish** | `meme_publish_instagram` | Official Meta Instagram Graph API v21.0 publisher |
-
----
-
-## 📂 Project Structure
-
-```
-MemesStudio/
-├── setup.sh / setup.mjs / install.sh   # 1-Click Installer & Auto-Config
-├── mcp-server.mjs                      # JSON-RPC Stdio MCP Server (15 Tools)
-├── renderer.mjs                        # FFmpeg + libass Rendering Engine
-├── trend_hunter.mjs                    # Multi-Source India Trend Hunter
-├── template_fetcher.mjs                # Memegen.link + Imgflip Template Client
-├── seo_helper.mjs                      # 2025-2026 Instagram SEO & Captions
-├── ig_publisher.mjs                    # Meta Graph API Publisher
-├── lib/
-│   ├── ass-builder.mjs                 # Mixed Hindi/Latin ASS + Word-Wrap
-│   └── png-shapes.mjs                  # Zero-Dep Antialiased PNG Generator
-├── scripts/
-│   ├── autopilot.mjs                   # Daily Trend-to-Meme+Reel Autopilot
-│   └── bump-version.mjs                # SemVer Auto-Bump Script
-├── assets/
-│   ├── fonts/                          # Montserrat-Black, NotoSansDevanagari-Black, Inter, Poppins
-│   └── emojis/                         # 15 Twemoji 3D PNG assets
-└── SKILL.md
-```
+| **Pro Reel (v4.0)** | `meme_render_reel_pro` | Creator CapCut-style Black-Letterbox 9:16 Reel + Bottom-Left Sticker + Beat Sync |
+| **Beat Sync (v4.0)** | `meme_analyze_song_drop` | FFmpeg sub-bass RMS analyzer to find any song's Beat Drop / Best Moment |
+| **Local Assets (v4.0)** | `meme_scan_local_assets` | Scan mobile folders (`A1 Memes`, `Insta Music`, `SFX`, `Downloads`) |
+| **Downloader (v4.0)** | `meme_download_from_stream` | Save progressive MP4 or merge DASH video+audio stream to `/sdcard/Download/` |
+| **Trends** | `meme_fetch_all_trends`, `meme_fetch_india_trends`, `meme_fetch_twitter_trends` | Google Trends India + Twitter/X India real-time discovery |
+| **Templates** | `meme_fetch_templates`, `meme_download_template` | Free Memegen.link & Imgflip template library |
+| **Posts & Albums** | `meme_render_yellow_header`, `meme_render_tweet_card`, `meme_render_fake_chat`, `meme_render_three_panel`, `meme_render_comparison`, `meme_render_split`, `meme_render_carousel` | 1080×1350 4:5 Instagram posts & multi-slide carousels |
+| **Photo Reel** | `meme_render_reel` | 1080×1920 Ken Burns `zoompan` photo-to-reel |
+| **Growth & API** | `meme_generate_seo`, `meme_publish_instagram` | 2025–2026 DM-share captions (3–5 tags) + Meta Graph API publisher |
 
 ---
 

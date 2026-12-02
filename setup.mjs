@@ -135,7 +135,9 @@ console.log(`   • iOS 3D Emojis: ${existsSync(emojiPath) ? '✅ OK' : '❌ Mis
 console.log(`   • MCP Server Script: ${existsSync(join(REPO_DIR, 'mcp-server.mjs')) ? '✅ OK' : '❌ Missing'}`);
 console.log(`   • Trend Hunter: ${existsSync(join(REPO_DIR, 'trend_hunter.mjs')) ? '✅ OK' : '❌ Missing'}`);
 console.log(`   • Template Fetcher: ${existsSync(join(REPO_DIR, 'template_fetcher.mjs')) ? '✅ OK' : '❌ Missing'}`);
-console.log(`   • SEO & Graph Publisher: ${existsSync(join(REPO_DIR, 'seo_helper.mjs')) && existsSync(join(REPO_DIR, 'ig_publisher.mjs')) ? '✅ OK' : '❌ Missing'}`);
+console.log(`   • Local Asset Scanner & Beat Sync: ${existsSync(join(REPO_DIR, 'local_assets.mjs')) && existsSync(join(REPO_DIR, 'lib/beat-sync.mjs')) ? '✅ OK' : '❌ Missing'}`);
+console.log(`   • Stream Downloader & Graph Publisher: ${existsSync(join(REPO_DIR, 'media_downloader.mjs')) && existsSync(join(REPO_DIR, 'ig_publisher.mjs')) ? '✅ OK' : '❌ Missing'}`);
+console.log(`   • SEO Helper: ${existsSync(join(REPO_DIR, 'seo_helper.mjs')) ? '✅ OK' : '❌ Missing'}`);
 
 // 6. Setup Git Pre-Commit Hook for Auto-Versioning
 console.log('\n🔄 Step 6: Configuring Auto-Versioning Hook...');

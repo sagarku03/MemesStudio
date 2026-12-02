@@ -1,7 +1,7 @@
 {
   "name": "memes-studio",
-  "version": "3.0.1",
-  "description": "Autonomous Indian Viral Meme & Reels Studio v3.0 — Real-time Google & Twitter/X trends, Free Memegen/Imgflip templates, 9:16 Reels video memes, Tweet Cards, Fake Chats, 3-Panel Comics, Devanagari + Montserrat Black 900 typography, Instagram SEO & Graph API publishing.",
+  "version": "4.0.0",
+  "description": "Autonomous Indian Viral Meme & CapCut-Style Pro Reels Studio v4.0 — Creator workflow with local mobile asset scanner (/sdcard/A1 Memes, Insta Music, SFX), automatic FFmpeg Beat-Drop Sync, Black-Letterbox 9:16 Pro Reels with Bottom-Left Reaction Cutouts & Hinglish Top Captions, Browser Stream Downloader, Tweet/Chat/Carousel formats, and 2025-2026 Instagram SEO.",
   "type": "module",
   "main": "renderer.mjs",
   "bin": {
@@ -20,12 +20,13 @@
     "mcp",
     "instagram",
     "reels",
+    "beat-sync",
+    "capcut-style",
     "indian-memes",
     "google-trends",
     "twitter-trends",
     "carousel",
-    "ffmpeg",
-    "montserrat-black"
+    "ffmpeg"
   ],
   "author": "sagarku03",
   "license": "MIT"

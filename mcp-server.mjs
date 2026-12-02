@@ -21,17 +21,21 @@ import {
   renderTweetCardMeme,
   renderFakeChatMeme,
   renderThreePanelMeme,
-  renderReelMeme
+  renderReelMeme,
+  renderCapCutStyleReel
 } from './renderer.mjs';
+import { scanLocalAssets } from './local_assets.mjs';
+import { analyzeSongBestMoment } from './lib/beat-sync.mjs';
+import { downloadFromStream } from './media_downloader.mjs';
 import { generateInstagramSEO } from './seo_helper.mjs';
 import { publishToInstagram } from './ig_publisher.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const STUDIO_DIR = dirname(__filename);
-let PKG_VERSION = '3.0.0';
+let PKG_VERSION = '4.0.0';
 try {
   const pkg = JSON.parse(readFileSync(join(STUDIO_DIR, 'package.json'), 'utf8'));
-  PKG_VERSION = pkg.version || '3.0.0';
+  PKG_VERSION = pkg.version || '4.0.0';
 } catch (_) {}
 
 const EMOJI_ENUM = [
@@ -299,6 +303,80 @@ const TOOLS = [
       },
       required: ['media_type']
     }
+  },
+  {
+    name: 'meme_scan_local_assets',
+    description: 'Scan the creator mobile folders (/sdcard/A1 Memes, /sdcard/Insta Music, /sdcard/Insta Music 2.0, /sdcard/A1 Memes/Memes Songs, /sdcard/A1 Memes/Memes Sound Effects, /sdcard/Download) for cutout meme PNG stickers, songs, SFX, meme video clips, and downloaded reels.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        category: { type: 'string', enum: ['all', 'stickers', 'songs', 'sfx', 'clips', 'downloads'], default: 'all' },
+        query: { type: 'string', description: 'Optional keyword filter (e.g. "superstar", "suspense", "picsart")' },
+        limit: { type: 'number', default: 25 },
+        sort_by: { type: 'string', enum: ['priority', 'newest'], default: 'priority' }
+      }
+    }
+  },
+  {
+    name: 'meme_analyze_song_drop',
+    description: 'Analyze sub-bass RMS energy of any local MP3/audio song via FFmpeg to automatically pinpoint its sharpest Beat Drop ("Best Moment") timestamp in seconds.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        song_path: { type: 'string', description: 'Absolute path to local MP3/audio file' },
+        max_scan_sec: { type: 'number', description: 'Max seconds from song start to scan (default: 75)', default: 75 }
+      },
+      required: ['song_path']
+    }
+  },
+  {
+    name: 'meme_download_from_stream',
+    description: 'Download a viral Instagram/web video stream (or merge separate DASH video_url + audio_url via FFmpeg) directly into /sdcard/Download/.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        video_url: { type: 'string', description: 'Direct HTTP/HTTPS stream URL captured from browser' },
+        audio_url: { type: 'string', description: 'Optional separate DASH audio URL to merge' },
+        referer: { type: 'string', default: 'https://www.instagram.com/' },
+        cookie: { type: 'string', description: 'Optional Cookie header if needed' },
+        output_filename: { type: 'string', description: 'Optional output .mp4 filename inside /sdcard/Download/' }
+      },
+      required: ['video_url']
+    }
+  },
+  {
+    name: 'meme_render_reel_pro',
+    description: 'Render the creator signature CapCut-Style Pro Meme Reel (1080x1920 9:16): pure black #000000 canvas, smart cropped & centered muted video, bold white Hinglish/Hindi top caption + Twemoji, bottom-left transparent reaction cutout PNG (auto-picked from /sdcard/A1 Memes if omitted), and automatic Beat-Drop synced song hitting exact video_twist_sec!',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        video_path: { type: 'string', description: 'Absolute path of downloaded raw video reel' },
+        caption_text: { type: 'string', description: 'Punchy Hinglish/Hindi top caption placed above video (e.g. "ATM card ka kya")' },
+        emoji: { type: 'string', enum: EMOJI_ENUM, default: 'joy' },
+        sticker_path: { type: 'string', description: 'Optional bottom-left reaction cutout PNG path (auto-picks from /sdcard/A1 Memes if omitted)' },
+        sticker_query: { type: 'string', description: 'Optional keyword to match sticker filename' },
+        song_path: { type: 'string', description: 'Optional MP3 song path from mobile songs folders' },
+        song_query: { type: 'string', description: 'Optional keyword to match song filename (e.g. "superstar", "hukum")' },
+        video_twist_sec: { type: 'number', description: 'Exact timestamp in video (seconds) where the climax/twist happens so song beat drop lands right on it!' },
+        song_drop_sec: { type: 'number', description: 'Optional explicit song beat-drop timestamp in seconds (auto-detected if omitted)' },
+        sfx_path: { type: 'string', description: 'Optional SFX file from /sdcard/A1 Memes/Memes Sound Effects/' },
+        sfx_at_sec: { type: 'number', description: 'Timestamp in seconds for SFX cue' },
+        trim_start: { type: 'number', default: 0 },
+        trim_end: { type: 'number', description: 'Optional end time in seconds to cut boring tail' },
+        crop_top_pct: { type: 'number', default: 0 },
+        crop_bottom_pct: { type: 'number', default: 0 },
+        crop_left_pct: { type: 'number', default: 0 },
+        crop_right_pct: { type: 'number', default: 0 },
+        auto_crop_black_bars: { type: 'boolean', default: true },
+        mute_original: { type: 'boolean', default: true },
+        caption_bg: { type: 'boolean', default: true },
+        watermark: { type: 'string', default: '' },
+        fps: { type: 'number', default: 30 },
+        topic: { type: 'string' },
+        output_path: { type: 'string' }
+      },
+      required: ['video_path', 'caption_text']
+    }
   }
 ];
 
@@ -483,6 +561,58 @@ async function handleMcpRequest(req) {
               caption: args.caption || '',
               altText: args.alt_text || '',
               shareToFeed: args.share_to_feed !== false
+            });
+            break;
+          }
+          case 'meme_scan_local_assets': {
+            res = scanLocalAssets({
+              category: args.category || 'all',
+              query: args.query || '',
+              limit: Math.min(100, Math.max(1, args.limit || 25)),
+              sortBy: args.sort_by || 'priority'
+            });
+            break;
+          }
+          case 'meme_analyze_song_drop': {
+            res = await analyzeSongBestMoment(args.song_path, args.max_scan_sec || 75);
+            break;
+          }
+          case 'meme_download_from_stream': {
+            res = await downloadFromStream({
+              videoUrl: args.video_url,
+              audioUrl: args.audio_url || null,
+              referer: args.referer || 'https://www.instagram.com/',
+              cookie: args.cookie || '',
+              outputFilename: args.output_filename || null
+            });
+            break;
+          }
+          case 'meme_render_reel_pro': {
+            res = await renderCapCutStyleReel({
+              videoPath: args.video_path,
+              captionText: args.caption_text,
+              emoji: args.emoji || 'joy',
+              stickerPath: args.sticker_path || null,
+              stickerQuery: args.sticker_query || '',
+              songPath: args.song_path || null,
+              songQuery: args.song_query || '',
+              videoTwistSec: args.video_twist_sec ?? null,
+              songDropSec: args.song_drop_sec ?? null,
+              sfxPath: args.sfx_path || null,
+              sfxAtSec: args.sfx_at_sec ?? null,
+              trimStart: args.trim_start || 0,
+              trimEnd: args.trim_end ?? null,
+              cropTopPct: args.crop_top_pct || 0,
+              cropBottomPct: args.crop_bottom_pct || 0,
+              cropLeftPct: args.crop_left_pct || 0,
+              cropRightPct: args.crop_right_pct || 0,
+              autoCropBlackBars: args.auto_crop_black_bars !== false,
+              muteOriginal: args.mute_original !== false,
+              captionBg: args.caption_bg !== false,
+              watermark: args.watermark || '',
+              fps: args.fps || 30,
+              topic: args.topic || '',
+              outputPath: args.output_path
             });
             break;
           }

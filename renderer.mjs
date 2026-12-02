@@ -16,6 +16,8 @@ import {
   writeAssFile
 } from './lib/ass-builder.mjs';
 import { generateInstagramSEO } from './seo_helper.mjs';
+import { analyzeSongBestMoment, computeBeatSyncAlignment } from './lib/beat-sync.mjs';
+import { pickLocalAsset } from './local_assets.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const STUDIO_DIR = dirname(__filename);
@@ -1112,6 +1114,397 @@ export async function renderReelMeme({
     motion,
     hasCustomAudio: hasAudio,
     dimensions: '1080x1920 (9:16 Instagram Reel)',
+    instagramSEO: seo
+  };
+}
+
+/**
+ * Probe media file duration, dimensions, and audio presence via FFmpeg.
+ */
+function probeMedia(mediaPath) {
+  return new Promise((resolve, reject) => {
+    const p = spawn('ffmpeg', ['-i', mediaPath], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let stderr = '';
+    p.stderr.on('data', d => stderr += d.toString());
+    p.on('close', () => {
+      const durMatch = stderr.match(/Duration:\s*(\d+):(\d+):([0-9.]+)/);
+      const duration = durMatch
+        ? parseInt(durMatch[1], 10) * 3600 + parseInt(durMatch[2], 10) * 60 + parseFloat(durMatch[3])
+        : 0;
+      const vidMatch = stderr.match(/Video:.*?,\s*(\d{2,5})x(\d{2,5})/);
+      const width = vidMatch ? parseInt(vidMatch[1], 10) : 1080;
+      const height = vidMatch ? parseInt(vidMatch[2], 10) : 1920;
+      const hasAudio = /Stream\s+#0:\d+.*Audio:/i.test(stderr);
+      resolve({ duration, width, height, hasAudio });
+    });
+    p.on('error', reject);
+  });
+}
+
+/**
+ * Detect baked black letterbox bars in raw downloaded reels using FFmpeg cropdetect.
+ */
+async function detectCropBounds(videoPath, sampleAtSec = 1.0) {
+  return new Promise(resolve => {
+    const p = spawn(
+      'ffmpeg',
+      ['-ss', String(sampleAtSec), '-t', '2', '-i', videoPath, '-vf', 'cropdetect=24:16:0', '-f', 'null', '-'],
+      { stdio: ['ignore', 'pipe', 'pipe'] }
+    );
+    let stderr = '';
+    p.stderr.on('data', d => stderr += d.toString());
+    p.on('close', () => {
+      const matches = [...stderr.matchAll(/crop=(\d+):(\d+):(\d+):(\d+)/g)];
+      if (matches.length === 0) return resolve(null);
+      const last = matches[matches.length - 1];
+      resolve({
+        w: parseInt(last[1], 10),
+        h: parseInt(last[2], 10),
+        x: parseInt(last[3], 10),
+        y: parseInt(last[4], 10)
+      });
+    });
+    p.on('error', () => resolve(null));
+  });
+}
+
+/**
+ * 9. NEW v4.0: Creator's Signature CapCut-Style Pro Meme Reel (1080x1920 9:16)
+ * Exact workflow from creator tutorial:
+ *  - Solid #000000 Black 9:16 canvas
+ *  - Cropped & centered action video with original audio muted (default) & dead tails trimmed
+ *  - Crisp white bold Hinglish/Hindi caption + Twemoji in top black letterbox area just above video
+ *  - Transparent reaction meme cutout PNG (from /sdcard/A1 Memes/) at bottom-left edge of video
+ *  - Beat-synced local song (auto-aligned so song's Best Moment / Beat Drop hits at videoTwistSec!)
+ */
+export async function renderCapCutStyleReel({
+  videoPath,
+  captionText,
+  emoji = 'joy',
+  stickerPath = null,
+  stickerQuery = '',
+  songPath = null,
+  songQuery = '',
+  videoTwistSec = null,
+  songDropSec = null,
+  sfxPath = null,
+  sfxAtSec = null,
+  trimStart = 0,
+  trimEnd = null,
+  cropTopPct = 0,
+  cropBottomPct = 0,
+  cropLeftPct = 0,
+  cropRightPct = 0,
+  autoCropBlackBars = true,
+  muteOriginal = true,
+  captionBg = true,
+  watermark = '',
+  fps = 30,
+  topic = '',
+  outputPath
+}) {
+  if (!videoPath || !existsSync(videoPath)) {
+    throw new Error(`Input video not found: ${videoPath}`);
+  }
+  if (!captionText) {
+    throw new Error('captionText is required for CapCut-style meme reel.');
+  }
+
+  const out = outputPath || join(STUDIO_DIR, `pro_reel_${Date.now()}.mp4`);
+  const probe = await probeMedia(videoPath);
+  const rawDur = probe.duration > 0 ? probe.duration : 15;
+
+  const tStart = Math.max(0, Number(trimStart) || 0);
+  const tEnd = (trimEnd !== null && trimEnd !== undefined)
+    ? Math.min(rawDur, Number(trimEnd))
+    : rawDur;
+  const finalDuration = Math.max(2, Number((tEnd - tStart).toFixed(2)));
+
+  // Resolve crop region (manual percentages take priority, else optional cropdetect)
+  let cropW = probe.width;
+  let cropH = probe.height;
+  let cropX = 0;
+  let cropY = 0;
+
+  const hasManualCrop = (cropTopPct + cropBottomPct + cropLeftPct + cropRightPct) > 0;
+  if (hasManualCrop) {
+    cropX = Math.round(probe.width * (cropLeftPct / 100));
+    cropY = Math.round(probe.height * (cropTopPct / 100));
+    cropW = Math.max(64, Math.round(probe.width * (1 - (cropLeftPct + cropRightPct) / 100)));
+    cropH = Math.max(64, Math.round(probe.height * (1 - (cropTopPct + cropBottomPct) / 100)));
+  } else if (autoCropBlackBars) {
+    const detected = await detectCropBounds(videoPath, Math.min(tStart + 1.0, rawDur * 0.5));
+    if (detected && detected.w >= 120 && detected.h >= 120) {
+      cropW = detected.w;
+      cropH = detected.h;
+      cropX = detected.x;
+      cropY = detected.y;
+    }
+  }
+
+  // Fit centered video cleanly inside 1080 x 1160 leaving spacious top & bottom black bars
+  const maxVideoH = 1160;
+  let scaledW = 1080;
+  let scaledH = Math.round(1080 * (cropH / cropW));
+  if (scaledH > maxVideoH) {
+    scaledH = maxVideoH;
+    scaledW = Math.round(maxVideoH * (cropW / cropH));
+  }
+  // Ensure even dimensions for libx264 yuv420p
+  scaledW = Math.max(64, Math.floor(scaledW / 2) * 2);
+  scaledH = Math.max(64, Math.floor(scaledH / 2) * 2);
+
+  const videoX = Math.round((1080 - scaledW) / 2);
+  const videoY = Math.max(290, Math.round((1920 - scaledH) / 2) + 30);
+
+  // Resolve sticker PNG from /sdcard/A1 Memes if not explicitly passed
+  let resolvedSticker = stickerPath;
+  if (!resolvedSticker) {
+    const picked = pickLocalAsset({ category: 'stickers', query: stickerQuery });
+    if (picked) resolvedSticker = picked.path;
+  }
+  const hasSticker = Boolean(resolvedSticker && existsSync(resolvedSticker));
+
+  // Resolve song path & compute exact beat-drop synchronization
+  let resolvedSong = songPath;
+  if (!resolvedSong && songQuery) {
+    const pickedSong = pickLocalAsset({ category: 'songs', query: songQuery });
+    if (pickedSong) resolvedSong = pickedSong.path;
+  }
+  const hasSong = Boolean(resolvedSong && existsSync(resolvedSong));
+
+  let beatAlignment = null;
+  let detectedDropSec = songDropSec;
+  if (hasSong) {
+    if (detectedDropSec === null || detectedDropSec === undefined) {
+      const analysis = await analyzeSongBestMoment(resolvedSong);
+      detectedDropSec = analysis.bestDropSec;
+    }
+    const twistSec = (videoTwistSec !== null && videoTwistSec !== undefined)
+      ? Number(videoTwistSec)
+      : Number((finalDuration * 0.45).toFixed(2));
+
+    beatAlignment = computeBeatSyncAlignment({
+      songDropSec: detectedDropSec,
+      videoTwistSec: twistSec,
+      videoDurationSec: finalDuration
+    });
+  }
+
+  const hasSfx = Boolean(sfxPath && existsSync(sfxPath));
+  const emojiFile = emoji ? getEmojiPath(emoji) : null;
+  const hasEmoji = Boolean(emojiFile && existsSync(emojiFile));
+
+  await withTempDir(async tmp => {
+    const assPath = join(tmp, 'capcut_reel.ass');
+    const capBgPath = join(tmp, 'cap_bg.png');
+
+    const wrappedLines = wrapTextLines(captionText, 30);
+    const fontSize = wrappedLines.length > 2 ? 38 : 44;
+    const lineH = Math.round(fontSize * 1.28);
+    const textBlockH = wrappedLines.length * lineH;
+
+    // Position top caption cleanly just above the centered video edge (in top black area)
+    const capCenterY = Math.max(190, videoY - Math.round(textBlockH / 2) - 34);
+    const maxLineUnits = Math.max(...wrappedLines.map(l => measureWeightedChars(l)));
+    const lastLineUnits = measureWeightedChars(wrappedLines[wrappedLines.length - 1] || '');
+    const pxPerUnit = fontSize * 0.48;
+
+    const pillW = Math.min(980, Math.max(260, Math.round(maxLineUnits * pxPerUnit + (hasEmoji ? 96 : 64))));
+    const pillH = Math.max(76, textBlockH + 34);
+
+    if (captionBg) {
+      createRoundedRectPng({
+        width: pillW,
+        height: pillH,
+        radius: 20,
+        bgRgba: [24, 24, 28, 225],
+        outPath: capBgPath
+      });
+    }
+
+    const styles = [
+      {
+        name: 'Cap',
+        fontName: 'Inter',
+        bold: -1,
+        fontSize,
+        primaryHex: '#FFFFFF',
+        alignment: 5,
+        marginL: 60,
+        marginR: 60,
+        marginV: 0
+      },
+      {
+        name: 'WM',
+        fontName: 'Montserrat Thin Black',
+        fontSize: 22,
+        primaryHex: '#AAAAAA',
+        alignment: 5
+      }
+    ];
+
+    const dialogues = [];
+    const startLineY = capCenterY - Math.round(((wrappedLines.length - 1) * lineH) / 2);
+
+    wrappedLines.forEach((line, idx) => {
+      const isLast = idx === wrappedLines.length - 1;
+      const lineX = (isLast && hasEmoji) ? 516 : 540;
+      const ly = startLineY + idx * lineH;
+      dialogues.push({
+        style: 'Cap',
+        text: `{\\pos(${lineX},${ly})}${formatMixedScriptAss(line, 'Inter', 'Noto Sans Devanagari Black')}`
+      });
+    });
+
+    if (watermark) {
+      dialogues.push({
+        style: 'WM',
+        text: `{\\pos(540,${Math.min(1820, videoY + scaledH + 145)})}${formatMixedScriptAss(watermark)}`
+      });
+    }
+
+    writeAssFile({ outPath: assPath, width: 1080, height: 1920, styles, dialogues });
+
+    const inputs = ['-y', '-ss', String(tStart), '-t', String(finalDuration), '-i', videoPath];
+    let nextIdx = 1;
+
+    let capBgIdx = -1;
+    if (captionBg) {
+      inputs.push('-i', capBgPath);
+      capBgIdx = nextIdx++;
+    }
+
+    let emojiIdx = -1;
+    if (hasEmoji) {
+      inputs.push('-i', emojiFile);
+      emojiIdx = nextIdx++;
+    }
+
+    let stickerIdx = -1;
+    if (hasSticker) {
+      inputs.push('-i', resolvedSticker);
+      stickerIdx = nextIdx++;
+    }
+
+    let songIdx = -1;
+    if (hasSong) {
+      inputs.push('-ss', String(beatAlignment.audioStartSec), '-t', String(finalDuration + 1), '-i', resolvedSong);
+      songIdx = nextIdx++;
+    }
+
+    let sfxIdx = -1;
+    if (hasSfx) {
+      inputs.push('-i', sfxPath);
+      sfxIdx = nextIdx++;
+    }
+
+    let silentIdx = -1;
+    const useOrigAudio = !muteOriginal && probe.hasAudio;
+    if (!hasSong && !useOrigAudio && !hasSfx) {
+      inputs.push('-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100');
+      silentIdx = nextIdx++;
+    }
+
+    const filterParts = [
+      `color=c=0x000000:s=1080x1920:r=${fps}:d=${finalDuration}[bg]`,
+      `[0:v]crop=${cropW}:${cropH}:${cropX}:${cropY},scale=${scaledW}:${scaledH},fps=${fps},setsar=1[vid]`,
+      `[bg][vid]overlay=x=${videoX}:y=${videoY}[base]`
+    ];
+
+    let cur = '[base]';
+    if (captionBg) {
+      filterParts.push(`${cur}[${capBgIdx}:v]overlay=x=(W-w)/2:y=${capCenterY - Math.round(pillH / 2)}[withcapbg]`);
+      cur = '[withcapbg]';
+    }
+
+    if (hasEmoji) {
+      const emojiSize = Math.round(fontSize * 1.05);
+      const lastLinePx = lastLineUnits * pxPerUnit;
+      const emojiX = Math.min(980, Math.round(516 + lastLinePx / 2 + 12));
+      const emojiY = startLineY + (wrappedLines.length - 1) * lineH - Math.round(emojiSize / 2);
+      filterParts.push(`[${emojiIdx}:v]scale=${emojiSize}:${emojiSize}[emo]`);
+      filterParts.push(`${cur}[emo]overlay=x=${emojiX}:y=${emojiY}[withemo]`);
+      cur = '[withemo]';
+    }
+
+    // Bottom-left reaction meme PNG cutout overlapping lower-left border of video
+    if (hasSticker) {
+      const stickerX = Math.max(16, videoX + 18);
+      const stickerY = Math.min(1680, videoY + scaledH - 185);
+      filterParts.push(`[${stickerIdx}:v]scale=280:300:force_original_aspect_ratio=decrease,format=rgba[stk]`);
+      filterParts.push(`${cur}[stk]overlay=x=${stickerX}:y=${stickerY}[withstk]`);
+      cur = '[withstk]';
+    }
+
+    filterParts.push(`${cur}ass='${escapeAssFilterPath(assPath)}':fontsdir='${escapeAssFilterPath(FONTS_DIR)}'[outv]`);
+
+    // Audio Graph Mixing
+    const audioBranches = [];
+    if (useOrigAudio) {
+      filterParts.push(`[0:a]aresample=44100,aformat=channel_layouts=stereo,volume=0.85[origa]`);
+      audioBranches.push('[origa]');
+    }
+    if (hasSong) {
+      const delayFilter = beatAlignment.delayMs > 0 ? `,adelay=${beatAlignment.delayMs}|${beatAlignment.delayMs}` : '';
+      const songVol = useOrigAudio ? 0.55 : 0.95;
+      filterParts.push(`[${songIdx}:a]aresample=44100,aformat=channel_layouts=stereo${delayFilter},volume=${songVol}[songa]`);
+      audioBranches.push('[songa]');
+    }
+    if (hasSfx) {
+      const sfxDelay = Math.max(0, Math.round((Number(sfxAtSec) || 0) * 1000));
+      filterParts.push(`[${sfxIdx}:a]aresample=44100,aformat=channel_layouts=stereo,adelay=${sfxDelay}|${sfxDelay},volume=1.0[sfxa]`);
+      audioBranches.push('[sfxa]');
+    }
+
+    let finalAudioLabel;
+    if (audioBranches.length === 0) {
+      finalAudioLabel = `${silentIdx}:a`;
+    } else if (audioBranches.length === 1) {
+      const fadeSt = Math.max(0, finalDuration - 0.6).toFixed(2);
+      filterParts.push(`${audioBranches[0]}atrim=0:${finalDuration},afade=t=out:st=${fadeSt}:d=0.6[outa]`);
+      finalAudioLabel = '[outa]';
+    } else {
+      const fadeSt = Math.max(0, finalDuration - 0.6).toFixed(2);
+      filterParts.push(`${audioBranches.join('')}amix=inputs=${audioBranches.length}:duration=longest:normalize=0,atrim=0:${finalDuration},afade=t=out:st=${fadeSt}:d=0.6[outa]`);
+      finalAudioLabel = '[outa]';
+    }
+
+    const args = [
+      ...inputs,
+      '-filter_complex', filterParts.join('; '),
+      '-map', '[outv]',
+      '-map', finalAudioLabel,
+      '-c:v', 'libx264',
+      '-preset', 'fast',
+      '-crf', '19',
+      '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac',
+      '-b:a', '192k',
+      '-t', String(finalDuration),
+      '-movflags', '+faststart',
+      out
+    ];
+
+    await runCmd('ffmpeg', args);
+  });
+
+  const { galleryPath, seo } = copyOutputAndSeo({
+    outPath: out,
+    subDir: 'Reels',
+    seoParams: { topic, hookText: captionText, punchlineText: watermark || '', format: 'reel', watermark: watermark || '@soo_funny_memes' }
+  });
+
+  return {
+    success: true,
+    outputPath: out,
+    galleryPath,
+    durationSeconds: finalDuration,
+    croppedRegion: { x: cropX, y: cropY, w: cropW, h: cropH },
+    stickerUsed: hasSticker ? resolvedSticker : null,
+    songUsed: hasSong ? resolvedSong : null,
+    beatSync: beatAlignment ? { songDropSec: detectedDropSec, ...beatAlignment } : null,
+    dimensions: `1080x1920 (9:16 CapCut-Style Pro Reel @ ${fps}fps)`,
     instagramSEO: seo
   };
 }
