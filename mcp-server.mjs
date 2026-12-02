@@ -346,7 +346,7 @@ const TOOLS = [
   },
   {
     name: 'meme_render_reel_pro',
-    description: 'Render creator exact CapCut-Style Pro Meme Reel v5.0 (60fps 1080p/2K/4K 9:16): pure black #000000 canvas, full-width centered muted video, bold pure white Hinglish caption + Twemoji on black bar (NO grey pill by default), alpha-trimmed bottom-left reaction cutout flush inside video corner, auto Beat-Drop synced song hitting exact video_twist_sec, SFX cue, and optional A1 Memes video cutaway.',
+    description: 'Render creator exact CapCut-Style Pro Meme Reel v5.0 (60fps 1080p/2K/4K 9:16): pure black #000000 canvas, full-width centered muted video, large chunky Black-900 bold white Hinglish caption (80-88px Poppins Black) + Twemoji on black bar (NO grey pill by default), alpha-trimmed bottom-left reaction cutout flush inside video corner, auto Beat-Drop synced song hitting exact video_twist_sec, SFX cue, and optional A1 Memes video cutaway.',
     inputSchema: {
       type: 'object',
       properties: {

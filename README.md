@@ -24,7 +24,7 @@ Or clone and run `./setup.sh`. Auto-installs FFmpeg, registers all **19 MCP tool
 - **🎬 Pixel-Accurate CapCut Pro Reel Engine (`meme_render_reel_pro`):**
   - **60 fps Ultra-Smooth Export + `1080p` / `2K` / `4K` Quality Presets (`CRF 17`):** Matches CapCut `2K/4K @ 60fps` export pipeline cleanly.
   - **Edge-to-Edge Full-Width Center Framing (`fit_mode: 'capcut_fullwidth'`):** Fits action footage across the entire horizontal canvas width inside pure solid `#000000` top & bottom bars—no cramped side pillars!
-  - **Pure Bold White Hinglish Caption + Color Twemoji (`caption_bg: false`):** Placed cleanly just above the video's top edge directly on black with zero grey pill box clutter (and auto-converts inline emojis like `😂`/`🔥` into crisp Twemoji overlays).
+  - **Big Black-900 White Hinglish Caption + Color Twemoji (`caption_bg: false`):** Uses heavy chunky **`Poppins Black`** (`80–88px` adaptive scale + `Noto Sans Devanagari Black` for Hindi) directly on `#000000` top black bar with zero grey pill box clutter (and auto-converts inline emojis like `😂`/`🔥` into crisp Twemoji overlays).
   - **Auto Alpha-Trimmed Flush Bottom-Left Reaction PNG (`sticker_align: 'flush_bottom_left'`):** Uses FFmpeg `alphaextract + cropdetect` to strip invisible transparent cutout margins so character stickers sit **100% flush** at the bottom-left inside edge of the video.
   - **Reaction Video Cutaways & SFX (`cutaway_clip_query`, `sfx_query`):** Seamlessly splices viral reaction `.mp4` clips from `/sdcard/A1 Memes/` right after the main punchline with crisp `0.35s` audio fade.
 - **🎵 Automatic Song Beat-Drop Detector & Sync (`meme_analyze_song_drop`):**

@@ -1468,25 +1468,46 @@ export async function renderCapCutStyleReel({
     const assPath = join(tmp, 'capcut_reel.ass');
     const capBgPath = join(tmp, 'cap_bg.png');
 
-    const wrappedLines = wrapTextLines(cleanCaption, 29);
-    const baseFontSize = wrappedLines.length > 2 ? 40 : 46;
-    const fontSize = Math.round(baseFontSize * scaleFactor);
-    const lineH = Math.round(fontSize * 1.26);
+    // Big, bold geometric Black 900 typography (Poppins Black + Noto Sans Devanagari Black)
+    const captionFontName = 'Poppins Black';
+    const rawUnits = measureWeightedChars(cleanCaption);
+    const maxWrapUnits = rawUnits <= 21 ? 24 : 21;
+    const wrappedLines = wrapTextLines(cleanCaption, maxWrapUnits);
+    const rawMaxLineUnits = Math.max(...wrappedLines.map(l => measureWeightedChars(l)), 1);
+
+    let baseFontSize;
+    if (wrappedLines.length === 1) {
+      baseFontSize = rawMaxLineUnits <= 16 ? 88 : rawMaxLineUnits <= 21 ? 80 : 72;
+    } else if (wrappedLines.length === 2) {
+      baseFontSize = rawMaxLineUnits <= 18 ? 72 : 64;
+    } else {
+      baseFontSize = 56;
+    }
+
+    const rawFontSize = Math.round(baseFontSize * scaleFactor);
+    const pxUnitRatio = 0.368;
+    const rawEmojiRatio = 0.88;
+    const rawGap = Math.round(12 * scaleFactor);
+    const estMaxW = rawMaxLineUnits * rawFontSize * pxUnitRatio + (hasEmoji ? rawFontSize * rawEmojiRatio + rawGap : 0);
+    const fitScale = estMaxW > (940 * scaleFactor) ? (940 * scaleFactor) / estMaxW : 1;
+
+    const fontSize = Math.max(Math.round(42 * scaleFactor), Math.round(rawFontSize * fitScale));
+    const lineH = Math.round(fontSize * 1.18);
     const textBlockH = wrappedLines.length * lineH;
 
-    // Position white caption cleanly in the top black bar directly above video top edge
-    const capMarginAboveVid = Math.round(42 * scaleFactor);
-    const minTopY = Math.round(165 * scaleFactor);
+    // Position big bold white caption cleanly in the top black bar directly above video top edge
+    const capMarginAboveVid = Math.round(38 * scaleFactor);
+    const minTopY = Math.round(150 * scaleFactor);
     const capCenterY = Math.max(minTopY, videoY - Math.round(textBlockH / 2) - capMarginAboveVid);
 
-    const maxLineUnits = Math.max(...wrappedLines.map(l => measureWeightedChars(l)));
+    const maxLineUnits = rawMaxLineUnits;
     const lastLineUnits = measureWeightedChars(wrappedLines[wrappedLines.length - 1] || '');
-    const pxPerUnit = fontSize * 0.45;
-    const emojiSize = Math.round(fontSize * 1.05);
-    const emojiGap = Math.round(8 * scaleFactor);
+    const pxPerUnit = fontSize * pxUnitRatio;
+    const emojiSize = Math.round(fontSize * rawEmojiRatio);
+    const emojiGap = rawGap;
 
-    const pillW = Math.min(Math.round(980 * scaleFactor), Math.max(Math.round(260 * scaleFactor), Math.round(maxLineUnits * pxPerUnit + (hasEmoji ? emojiSize + 56 * scaleFactor : 64 * scaleFactor))));
-    const pillH = Math.max(Math.round(74 * scaleFactor), textBlockH + Math.round(30 * scaleFactor));
+    const pillW = Math.min(Math.round(980 * scaleFactor), Math.max(Math.round(280 * scaleFactor), Math.round(maxLineUnits * pxPerUnit + (hasEmoji ? emojiSize + 56 * scaleFactor : 64 * scaleFactor))));
+    const pillH = Math.max(Math.round(80 * scaleFactor), textBlockH + Math.round(34 * scaleFactor));
 
     if (captionBg) {
       createRoundedRectPng({
@@ -1501,8 +1522,8 @@ export async function renderCapCutStyleReel({
     const styles = [
       {
         name: 'Cap',
-        fontName: 'Inter',
-        bold: -1,
+        fontName: captionFontName,
+        bold: 0,
         fontSize,
         primaryHex: '#FFFFFF',
         outlineHex: '#000000',
@@ -1534,7 +1555,7 @@ export async function renderCapCutStyleReel({
       dialogues.push({
         style: 'Cap',
         end: assEnd,
-        text: `{\\pos(${lineX},${ly})}${formatMixedScriptAss(line, 'Inter', 'Noto Sans Devanagari Black')}`
+        text: `{\\pos(${lineX},${ly})}${formatMixedScriptAss(line, captionFontName, 'Noto Sans Devanagari Black')}`
       });
     });
 
