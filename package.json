@@ -1,6 +1,6 @@
 {
   "name": "memes-studio",
-  "version": "5.0.1",
+  "version": "5.0.2",
   "description": "Autonomous Indian Viral Meme & CapCut-Style Pro Reels Studio v5.0 — 60fps (1080p/2K/4K) Black-Letterbox 9:16 Reels, Pure White Top Captions, Alpha-Trimmed Flush Bottom-Left Reaction Cutouts, Automatic Song Beat-Drop Sync, Recursive Phone Vaults Scanner, A1 Memes Cutaways, Browser Stream Downloader, and 2025-2026 Instagram SEO.",
   "type": "module",
   "main": "renderer.mjs",
