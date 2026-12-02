@@ -123,15 +123,13 @@ try {
 
 // 5. Verification & Health Check
 console.log('\n🔍 Step 5: Running System Healthcheck...');
-const fontPath = join(REPO_DIR, 'assets/fonts/Montserrat-Black.ttf');
-const hindiFontPath = join(REPO_DIR, 'assets/fonts/NotoSansDevanagari-Black.ttf');
-const interFontPath = join(REPO_DIR, 'assets/fonts/Inter-Medium.ttf');
+const interBlackFontPath = join(REPO_DIR, 'assets/fonts/inter.24pt-black.ttf');
+const kabelFontPath = join(REPO_DIR, 'assets/fonts/kabel.ttf');
 const emojiPath = join(REPO_DIR, 'assets/emojis/joy.png');
 
-console.log(`   • Montserrat Black Font: ${existsSync(fontPath) ? '✅ OK' : '❌ Missing'}`);
-console.log(`   • Hindi Devanagari Font: ${existsSync(hindiFontPath) ? '✅ OK' : '❌ Missing'}`);
-console.log(`   • Tweet/Chat Inter Font: ${existsSync(interFontPath) ? '✅ OK' : '❌ Missing'}`);
-console.log(`   • iOS 3D Emojis: ${existsSync(emojiPath) ? '✅ OK' : '❌ Missing'}`);
+console.log(`   • Inter 24pt Black Font: ${existsSync(interBlackFontPath) ? '✅ OK' : '❌ Missing'}`);
+console.log(`   • Kabel Font: ${existsSync(kabelFontPath) ? '✅ OK' : '❌ Missing'}`);
+console.log(`   • Google Noto Emojis: ${existsSync(emojiPath) ? '✅ OK' : '❌ Missing'}`);
 console.log(`   • MCP Server Script: ${existsSync(join(REPO_DIR, 'mcp-server.mjs')) ? '✅ OK' : '❌ Missing'}`);
 console.log(`   • Trend Hunter: ${existsSync(join(REPO_DIR, 'trend_hunter.mjs')) ? '✅ OK' : '❌ Missing'}`);
 console.log(`   • Template Fetcher: ${existsSync(join(REPO_DIR, 'template_fetcher.mjs')) ? '✅ OK' : '❌ Missing'}`);
@@ -139,22 +137,17 @@ console.log(`   • Local Asset Scanner & Beat Sync: ${existsSync(join(REPO_DIR,
 console.log(`   • Stream Downloader & Graph Publisher: ${existsSync(join(REPO_DIR, 'media_downloader.mjs')) && existsSync(join(REPO_DIR, 'ig_publisher.mjs')) ? '✅ OK' : '❌ Missing'}`);
 console.log(`   • SEO Helper: ${existsSync(join(REPO_DIR, 'seo_helper.mjs')) ? '✅ OK' : '❌ Missing'}`);
 
-// 6. Setup Git Pre-Commit Hook for Auto-Versioning
-console.log('\n🔄 Step 6: Configuring Auto-Versioning Hook...');
+// 6. Clean Local Pre-Commit Hook (Versioning handled strictly +0.0.1 per GitHub push via Actions)
+console.log('\n🔄 Step 6: Verifying Sequential GitHub Auto-Version Workflow...');
 const gitHookDir = join(REPO_DIR, '.git/hooks');
 if (existsSync(gitHookDir)) {
   const preCommitScript = `#!/usr/bin/env bash
-# Auto-bump patch version on commit
-if [ -z "$SKIP_AUTO_BUMP" ]; then
-  if git diff --cached --name-only | grep -qvE "^package\\.json$"; then
-    node ./scripts/bump-version.mjs
-    git add package.json
-  fi
-fi
+# Sequential +0.0.1 patch versioning is handled once per GitHub push via GitHub Actions
+exit 0
 `;
   try {
     writeFileSync(join(gitHookDir, 'pre-commit'), preCommitScript, { mode: 0o755 });
-    console.log('   ✅ Git pre-commit auto-bump hook installed!');
+    console.log('   ✅ Local hook cleaned — GitHub push increments +0.0.1 sequentially!');
   } catch (_) {}
 }
 

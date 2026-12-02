@@ -1,10 +1,10 @@
-# 🚀 MemesStudio v5.0 — Autonomous Indian Viral Meme & CapCut-Style Pro Reels Studio
+# 🚀 MemesStudio v2.0 — Autonomous Indian Viral Meme & CapCut-Style Pro Reels Studio
 
-> **Built from Complete Creator Tutorial Mastery · Automatic Song Beat-Drop Sync · Recursive Mobile Vaults Scanner (`A1 Memes`, `Sagar Memes`, `Insta Music`, `Editing/Sound Effects`, `Animeted Emoji`, `1DM/Music`) · Edge-to-Edge 9:16 60fps (`1080p`/`2K`/`4K`) Black-Letterbox Pro Reels · Pure White Top Captions (No Box Clutter) · Alpha-Trimmed Flush Bottom-Left Reaction Cutouts · A1 Memes Video Cutaways · Browser Stream Downloader · 2025–2026 Instagram SEO.**
+> **Strictly Two Bundled Fonts (`Inter 24pt Black` & `Kabel`) · Official Google Noto Color Emojis · Single-Line Bold Top Captions · Automatic Song Beat-Drop Sync · Recursive Mobile Vaults Scanner (`A1 Memes`, `Sagar Memes`, `Insta Music`, `Editing/Sound Effects`, `Animeted Emoji`, `1DM/Music`) · Edge-to-Edge 9:16 60fps (`1080p`/`2K`/`4K`) Black-Letterbox Pro Reels · Sequential `+0.0.1` Auto-Versioning.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-5.0.0-orange.svg)](https://github.com/sagarku03/MemesStudio/releases)
-[![Auto Version](https://img.shields.io/badge/SemVer-Auto--Bump%20on%20Push-blue.svg)](https://github.com/sagarku03/MemesStudio/actions)
+[![Version](https://img.shields.io/badge/Version-2.0.0-orange.svg)](https://github.com/sagarku03/MemesStudio/releases)
+[![Auto Version](https://img.shields.io/badge/SemVer-Auto--Bump%20+0.0.1%20on%20Push-blue.svg)](https://github.com/sagarku03/MemesStudio/actions)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18-green.svg)](https://nodejs.org)
 [![MCP](https://img.shields.io/badge/Protocol-MCP%2019%20Tools-blue.svg)](https://modelcontextprotocol.io)
 
@@ -19,12 +19,13 @@ Or clone and run `./setup.sh`. Auto-installs FFmpeg, registers all **19 MCP tool
 
 ---
 
-## 🔥 What's New in v5.0 (100% CapCut Creator Fidelity Upgrade)
+## 🔥 What's New in v2.0 (Clean Creator Standard)
 
 - **🎬 Pixel-Accurate CapCut Pro Reel Engine (`meme_render_reel_pro`):**
+  - **Strictly Single-Line White Top Caption (`caption_bg: false`):** Uses ONLY bundled **`Inter 24pt Black`** or **`Kabel`** (`caption_font: 'inter_black' | 'kabel'`) on ONE clean horizontal line directly above the video (`#FFFFFF` on `#000000`, auto-scaled up to `82px` with zero multi-line overflow or grey pill box).
+  - **100% Google Noto Color Emojis:** Official Google Noto Color Emoji PNGs crisp-blended inline right next to captions & headers.
   - **60 fps Ultra-Smooth Export + `1080p` / `2K` / `4K` Quality Presets (`CRF 17`):** Matches CapCut `2K/4K @ 60fps` export pipeline cleanly.
   - **Edge-to-Edge Full-Width Center Framing (`fit_mode: 'capcut_fullwidth'`):** Fits action footage across the entire horizontal canvas width inside pure solid `#000000` top & bottom bars—no cramped side pillars!
-  - **Big Black-900 White Hinglish Caption + Color Twemoji (`caption_bg: false`):** Uses heavy chunky **`Poppins Black`** (`80–88px` adaptive scale + `Noto Sans Devanagari Black` for Hindi) directly on `#000000` top black bar with zero grey pill box clutter (and auto-converts inline emojis like `😂`/`🔥` into crisp Twemoji overlays).
   - **Auto Alpha-Trimmed Flush Bottom-Left Reaction PNG (`sticker_align: 'flush_bottom_left'`):** Uses FFmpeg `alphaextract + cropdetect` to strip invisible transparent cutout margins so character stickers sit **100% flush** at the bottom-left inside edge of the video.
   - **Reaction Video Cutaways & SFX (`cutaway_clip_query`, `sfx_query`):** Seamlessly splices viral reaction `.mp4` clips from `/sdcard/A1 Memes/` right after the main punchline with crisp `0.35s` audio fade.
 - **🎵 Automatic Song Beat-Drop Detector & Sync (`meme_analyze_song_drop`):**
@@ -36,14 +37,14 @@ Or clone and run `./setup.sh`. Auto-installs FFmpeg, registers all **19 MCP tool
 
 ---
 
-## 🏗️ v5.0 Architecture
+## 🏗️ v2.0 Architecture
 
 ```mermaid
 flowchart TD
     IG["1. Built-in Browser: Instagram <=2d Old & 1M+ Views Discovery"] --> DL["2. media_downloader.mjs -> /sdcard/Download/"]
     DL --> Watch["3. AI Watches Video -> Plot, Clutter Crop, Dead-Tail Trim & Twist Sec"]
     Assets["Recursive Phone Vaults: A1 Memes + Editing SFX/Music + Animeted Emoji"] --> Beat["4. beat-sync.mjs -> Song Best Moment Beat Drop"]
-    Watch --> Render["5. renderCapCutStyleReel (60fps 1080p/2K/4K, Flush Sticker, White Caption)"]
+    Watch --> Render["5. renderCapCutStyleReel (Single-Line Inter Black/Kabel + Google Emojis, 60fps)"]
     Beat --> Render
     Render --> Out["6. /sdcard/Download/Memes/Reels/ + SEO Caption (3-5 Hashtags)"]
 ```
@@ -54,10 +55,10 @@ flowchart TD
 
 | Category | Tool Name | Purpose |
 | :--- | :--- | :--- |
-| **Pro Reel (v5.0)** | `meme_render_reel_pro` | Exact 60fps (`1080p/2K/4K`) CapCut-style Black-Letterbox 9:16 Reel + Flush Alpha Cutout + Beat Sync + Cutaway |
-| **Beat Sync (v5.0)** | `meme_analyze_song_drop` | FFmpeg sub-bass RMS analyzer to find any song's Beat Drop / Best Moment |
-| **Local Assets (v5.0)** | `meme_scan_local_assets` | Recursive vault scanner (`A1 Memes`, `Sagar Memes`, `Insta Music`, `Editing/SFX`, `Animeted Emoji`, `Downloads`) |
-| **Downloader (v5.0)** | `meme_download_from_stream` | Save progressive MP4 or merge DASH video+audio stream to `/sdcard/Download/` |
+| **Pro Reel (v2.0)** | `meme_render_reel_pro` | Exact 60fps (`1080p/2K/4K`) Single-Line Inter Black / Kabel + Google Emojis + Flush Cutout + Beat Sync |
+| **Beat Sync (v2.0)** | `meme_analyze_song_drop` | FFmpeg sub-bass RMS analyzer to find any song's Beat Drop / Best Moment |
+| **Local Assets (v2.0)** | `meme_scan_local_assets` | Recursive vault scanner (`A1 Memes`, `Sagar Memes`, `Insta Music`, `Editing/SFX`, `Animeted Emoji`, `Downloads`) |
+| **Downloader (v2.0)** | `meme_download_from_stream` | Save progressive MP4 or merge DASH video+audio stream to `/sdcard/Download/` |
 | **Trends** | `meme_fetch_all_trends`, `meme_fetch_india_trends`, `meme_fetch_twitter_trends` | Google Trends India + Twitter/X India real-time discovery |
 | **Templates** | `meme_fetch_templates`, `meme_download_template` | Free Memegen.link & Imgflip template library |
 | **Posts & Albums** | `meme_render_yellow_header`, `meme_render_tweet_card`, `meme_render_fake_chat`, `meme_render_three_panel`, `meme_render_comparison`, `meme_render_split`, `meme_render_carousel` | 1080×1350 4:5 Instagram posts & multi-slide carousels |

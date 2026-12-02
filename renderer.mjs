@@ -230,7 +230,7 @@ function prepareHeaderAss({
   const styles = [
     {
       name: 'Hook',
-      fontName: 'Montserrat Thin Black',
+      fontName: 'Inter 24pt Black',
       fontSize,
       primaryHex: themeCfg.hookHex,
       alignment: 8,
@@ -240,7 +240,7 @@ function prepareHeaderAss({
     },
     {
       name: 'Punch',
-      fontName: 'Montserrat Thin Black',
+      fontName: 'Inter 24pt Black',
       fontSize: Math.max(34, fontSize - 2),
       primaryHex: themeCfg.punchHex,
       alignment: 8,
@@ -250,7 +250,7 @@ function prepareHeaderAss({
     },
     {
       name: 'Badge',
-      fontName: 'Montserrat Thin Black',
+      fontName: 'Kabel',
       fontSize: 26,
       primaryHex: '#FFFFFF',
       alignment: 5,
@@ -434,10 +434,10 @@ export async function renderComparisonMeme({
     createRoundedRectPng({ width: pillW, height: 50, radius: 25, bgRgba: [0, 0, 0, 185], outPath: pillPath });
 
     const styles = [
-      { name: 'Title', fontName: 'Montserrat Thin Black', fontSize: 46, primaryHex: themeCfg.hookHex, alignment: 8 },
-      { name: 'Left', fontName: 'Montserrat Thin Black', fontSize: 34, primaryHex: themeCfg.hookHex, alignment: 8, marginL: 20, marginR: 20 },
-      { name: 'Right', fontName: 'Montserrat Thin Black', fontSize: 34, primaryHex: themeCfg.punchHex, alignment: 8, marginL: 20, marginR: 20 },
-      { name: 'Badge', fontName: 'Montserrat Thin Black', fontSize: 26, primaryHex: '#FFFFFF', alignment: 5 }
+      { name: 'Title', fontName: 'Inter 24pt Black', fontSize: 46, primaryHex: themeCfg.hookHex, alignment: 8 },
+      { name: 'Left', fontName: 'Inter 24pt Black', fontSize: 34, primaryHex: themeCfg.hookHex, alignment: 8, marginL: 20, marginR: 20 },
+      { name: 'Right', fontName: 'Inter 24pt Black', fontSize: 34, primaryHex: themeCfg.punchHex, alignment: 8, marginL: 20, marginR: 20 },
+      { name: 'Badge', fontName: 'Kabel', fontSize: 26, primaryHex: '#FFFFFF', alignment: 5 }
     ];
 
     const dialogues = [];
@@ -513,9 +513,9 @@ export async function renderSplitMeme({
     createRoundedRectPng({ width: pillW, height: 46, radius: 23, bgRgba: [0, 0, 0, 175], outPath: pillPath });
 
     const styles = [
-      { name: 'TopLbl', fontName: 'Montserrat Thin Black', fontSize: 44, primaryHex: '#FFFFFF', outlineHex: '#000000', borderStyle: 1, outline: 5, shadow: 2, alignment: 2, marginL: 45, marginR: 45, marginV: 20 },
-      { name: 'BotLbl', fontName: 'Montserrat Thin Black', fontSize: 44, primaryHex: '#FFE600', outlineHex: '#000000', borderStyle: 1, outline: 5, shadow: 2, alignment: 2, marginL: 45, marginR: 45, marginV: 20 },
-      { name: 'Badge', fontName: 'Montserrat Thin Black', fontSize: 24, primaryHex: '#FFFFFF', alignment: 5 }
+      { name: 'TopLbl', fontName: 'Inter 24pt Black', fontSize: 44, primaryHex: '#FFFFFF', outlineHex: '#000000', borderStyle: 1, outline: 5, shadow: 2, alignment: 2, marginL: 45, marginR: 45, marginV: 20 },
+      { name: 'BotLbl', fontName: 'Inter 24pt Black', fontSize: 44, primaryHex: '#FFE600', outlineHex: '#000000', borderStyle: 1, outline: 5, shadow: 2, alignment: 2, marginL: 45, marginR: 45, marginV: 20 },
+      { name: 'Badge', fontName: 'Kabel', fontSize: 24, primaryHex: '#FFFFFF', alignment: 5 }
     ];
 
     const topLines = wrapTextLines(topLabel, 34).join('\n');
@@ -734,17 +734,17 @@ export async function renderTweetCardMeme({
     createRoundedRectPng({ width: pillW, height: 48, radius: 24, bgRgba: [0, 0, 0, 185], outPath: pillPath });
 
     const styles = [
-      { name: 'Name', fontName: 'Inter', bold: -1, fontSize: 34, primaryHex: isDark ? '#E7E9EA' : '#0F1419', alignment: 7, marginL: 0, marginR: 0 },
-      { name: 'Handle', fontName: 'Inter Medium', fontSize: 28, primaryHex: isDark ? '#71767B' : '#536471', alignment: 7 },
-      { name: 'Tweet', fontName: 'Inter Medium', fontSize: tweetFontSize, primaryHex: isDark ? '#E7E9EA' : '#0F1419', alignment: 7 },
-      { name: 'Meta', fontName: 'Inter Medium', fontSize: 25, primaryHex: isDark ? '#71767B' : '#536471', alignment: 7 },
-      { name: 'Badge', fontName: 'Montserrat Thin Black', fontSize: 26, primaryHex: '#FFFFFF', alignment: 5 }
+      { name: 'Name', fontName: 'Inter 24pt Black', fontSize: 34, primaryHex: isDark ? '#E7E9EA' : '#0F1419', alignment: 7, marginL: 0, marginR: 0 },
+      { name: 'Handle', fontName: 'Kabel', fontSize: 28, primaryHex: isDark ? '#71767B' : '#536471', alignment: 7 },
+      { name: 'Tweet', fontName: 'Inter 24pt Black', fontSize: tweetFontSize, primaryHex: isDark ? '#E7E9EA' : '#0F1419', alignment: 7 },
+      { name: 'Meta', fontName: 'Kabel', fontSize: 25, primaryHex: isDark ? '#71767B' : '#536471', alignment: 7 },
+      { name: 'Badge', fontName: 'Kabel', fontSize: 26, primaryHex: '#FFFFFF', alignment: 5 }
     ];
 
     const nameX = cardX + 46 + 96 + 22;
     const dialogues = [
-      { style: 'Name', text: `{\\pos(${nameX},${cardY + 46})}${formatMixedScriptAss(displayName, 'Inter', 'Noto Sans Devanagari Black')}` },
-      { style: 'Handle', text: `{\\pos(${nameX},${cardY + 90})}${formatMixedScriptAss(handle, 'Inter Medium', 'Noto Sans Devanagari Black')}` },
+      { style: 'Name', text: `{\\pos(${nameX},${cardY + 46})}${formatMixedScriptAss(displayName)}` },
+      { style: 'Handle', text: `{\\pos(${nameX},${cardY + 90})}${formatMixedScriptAss(handle)}` },
       { style: 'Meta', text: `{\\pos(${cardX + 46},${cardY + cardH - 58})}${reposts} Reposts   •   ${likes} Likes` },
       { style: 'Badge', text: `{\\pos(540,1306)}${formatMixedScriptAss(watermark)}` }
     ];
@@ -760,7 +760,7 @@ export async function renderTweetCardMeme({
     wrappedTweet.forEach((line, idx) => {
       dialogues.push({
         style: 'Tweet',
-        text: `{\\pos(${cardX + 46},${cardY + 168 + idx * lineH})}${formatMixedScriptAss(line, 'Inter Medium', 'Noto Sans Devanagari Black')}`
+        text: `{\\pos(${cardX + 46},${cardY + 168 + idx * lineH})}${formatMixedScriptAss(line)}`
       });
     });
 
@@ -878,16 +878,16 @@ export async function renderFakeChatMeme({
     createRoundedRectPng({ width: pillW, height: 48, radius: 24, bgRgba: [0, 0, 0, 185], outPath: pillPath });
 
     const styles = [
-      { name: 'HeaderName', fontName: 'Inter', bold: -1, fontSize: 36, primaryHex: pal.headerText, alignment: 7 },
-      { name: 'HeaderSub', fontName: 'Inter Medium', fontSize: 24, primaryHex: pal.subText, alignment: 7 },
-      { name: 'MsgIn', fontName: 'Inter Medium', fontSize: 34, primaryHex: pal.msgText, alignment: 7 },
-      { name: 'MsgOut', fontName: 'Inter Medium', fontSize: 34, primaryHex: pal.outText || pal.msgText, alignment: 7 },
-      { name: 'Badge', fontName: 'Montserrat Thin Black', fontSize: 26, primaryHex: '#FFFFFF', alignment: 5 }
+      { name: 'HeaderName', fontName: 'Inter 24pt Black', fontSize: 36, primaryHex: pal.headerText, alignment: 7 },
+      { name: 'HeaderSub', fontName: 'Kabel', fontSize: 24, primaryHex: pal.subText, alignment: 7 },
+      { name: 'MsgIn', fontName: 'Inter 24pt Black', fontSize: 34, primaryHex: pal.msgText, alignment: 7 },
+      { name: 'MsgOut', fontName: 'Inter 24pt Black', fontSize: 34, primaryHex: pal.outText || pal.msgText, alignment: 7 },
+      { name: 'Badge', fontName: 'Kabel', fontSize: 26, primaryHex: '#FFFFFF', alignment: 5 }
     ];
 
     const dialogues = [
-      { style: 'HeaderName', text: `{\\pos(156,34)}${formatMixedScriptAss(contactName, 'Inter', 'Noto Sans Devanagari Black')}` },
-      { style: 'HeaderSub', text: `{\\pos(156,78)}${formatMixedScriptAss(statusText, 'Inter Medium', 'Noto Sans Devanagari Black')}` },
+      { style: 'HeaderName', text: `{\\pos(156,34)}${formatMixedScriptAss(contactName)}` },
+      { style: 'HeaderSub', text: `{\\pos(156,78)}${formatMixedScriptAss(statusText)}` },
       { style: 'Badge', text: `{\\pos(85,68)\\fs40\\c&H000000&\\an5}${(contactName || 'B')[0].toUpperCase()}` },
       { style: 'Badge', text: `{\\pos(540,1306)}${formatMixedScriptAss(watermark)}` }
     ];
@@ -929,7 +929,7 @@ export async function renderFakeChatMeme({
       lines.forEach((line, li) => {
         dialogues.push({
           style: isMe ? 'MsgOut' : 'MsgIn',
-          text: `{\\pos(${bx + 30},${curY + 20 + li * lineH})}${formatMixedScriptAss(line, 'Inter Medium', 'Noto Sans Devanagari Black')}`
+          text: `{\\pos(${bx + 30},${curY + 20 + li * lineH})}${formatMixedScriptAss(line)}`
         });
       });
 
@@ -998,8 +998,8 @@ export async function renderThreePanelMeme({
     createRoundedRectPng({ width: pillW, height: 46, radius: 23, bgRgba: [0, 0, 0, 175], outPath: pillPath });
 
     const styles = [
-      { name: 'PanelCap', fontName: 'Montserrat Thin Black', fontSize: 40, primaryHex: '#FFFFFF', outlineHex: '#000000', borderStyle: 1, outline: 5, shadow: 2, alignment: 2, marginL: 40, marginR: 40, marginV: 14 },
-      { name: 'Badge', fontName: 'Montserrat Thin Black', fontSize: 24, primaryHex: '#FFFFFF', alignment: 5 }
+      { name: 'PanelCap', fontName: 'Inter 24pt Black', fontSize: 40, primaryHex: '#FFFFFF', outlineHex: '#000000', borderStyle: 1, outline: 5, shadow: 2, alignment: 2, marginL: 40, marginR: 40, marginV: 14 },
+      { name: 'Badge', fontName: 'Kabel', fontSize: 24, primaryHex: '#FFFFFF', alignment: 5 }
     ];
 
     const dialogues = [
@@ -1129,7 +1129,7 @@ export async function renderReelMeme({
         outPath: assPath,
         width: 1080,
         height: 1920,
-        styles: [{ name: 'Badge', fontName: 'Montserrat Thin Black', fontSize: 26, primaryHex: '#FFFFFF', alignment: 5 }],
+        styles: [{ name: 'Badge', fontName: 'Kabel', fontSize: 26, primaryHex: '#FFFFFF', alignment: 5 }],
         dialogues: [{ style: 'Badge', text: `{\\pos(540,1566)}${formatMixedScriptAss(watermark)}` }]
       });
     }
@@ -1264,11 +1264,11 @@ const QUALITY_PRESETS = {
 };
 
 /**
- * 9. UPGRADED v5.0: Creator's Exact CapCut-Style Pro Meme Reel (9:16 60fps 1080p/2K/4K)
- * Exact visual & audio structure verified across the full creator workflow:
+ * 9. UPGRADED v2.0: Creator's Exact CapCut-Style Pro Meme Reel (9:16 60fps 1080p/2K/4K)
+ * Exact visual & audio structure:
  *  - Pure solid #000000 Black 9:16 canvas
  *  - Edge-to-edge full-width centered action video with dead intro/tail trimmed & clutter cropped
- *  - Pure Bold White (#FFFFFF) Hinglish/Hindi caption + Twemoji directly on black top bar (NO pill bg by default)
+ *  - Strictly SINGLE-LINE Big Bold White (#FFFFFF) caption in Inter 24pt Black / Kabel + Google Noto Color Emoji (NO pill bg by default)
  *  - Auto alpha-trimmed transparent reaction PNG cutout placed 100% FLUSH at bottom-left inside video edge
  *  - Original clip muted by default; Beat-Synced song drops its Best Moment EXACTLY at videoTwistSec + crisp fade
  *  - Optional reaction video cutaway (.mp4 from A1 Memes) appended seamlessly after main punchline
@@ -1301,6 +1301,7 @@ export async function renderCapCutStyleReel({
   verticalFocus = 0.38,
   muteOriginal = true,
   captionBg = false,
+  captionFont = 'inter_black',
   watermark = '',
   fps = 60,
   qualityPreset = '1080p',
@@ -1468,45 +1469,39 @@ export async function renderCapCutStyleReel({
     const assPath = join(tmp, 'capcut_reel.ass');
     const capBgPath = join(tmp, 'cap_bg.png');
 
-    // Big, bold geometric Black 900 typography (Poppins Black + Noto Sans Devanagari Black)
-    const captionFontName = 'Poppins Black';
-    const rawUnits = measureWeightedChars(cleanCaption);
-    const maxWrapUnits = rawUnits <= 21 ? 24 : 21;
-    const wrappedLines = wrapTextLines(cleanCaption, maxWrapUnits);
-    const rawMaxLineUnits = Math.max(...wrappedLines.map(l => measureWeightedChars(l)), 1);
+    // Strictly SINGLE-LINE caption using ONLY bundled 'Inter 24pt Black' or 'Kabel' + Google Noto Color Emoji
+    const useKabel = String(captionFont || '').toLowerCase() === 'kabel';
+    const captionFontName = useKabel ? 'Kabel' : 'Inter 24pt Black';
+    const pxUnitRatio = useKabel ? 0.55 : 0.422;
+    const rawEmojiRatio = 0.92;
+    const rawGap = Math.round(14 * scaleFactor);
 
-    let baseFontSize;
-    if (wrappedLines.length === 1) {
-      baseFontSize = rawMaxLineUnits <= 16 ? 88 : rawMaxLineUnits <= 21 ? 80 : 72;
-    } else if (wrappedLines.length === 2) {
-      baseFontSize = rawMaxLineUnits <= 18 ? 72 : 64;
-    } else {
-      baseFontSize = 56;
-    }
+    const singleLineText = cleanCaption.replace(/\s*\r?\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    const wrappedLines = [singleLineText];
+    const lineUnits = Math.max(1, measureWeightedChars(singleLineText));
 
-    const rawFontSize = Math.round(baseFontSize * scaleFactor);
-    const pxUnitRatio = 0.368;
-    const rawEmojiRatio = 0.88;
-    const rawGap = Math.round(12 * scaleFactor);
-    const estMaxW = rawMaxLineUnits * rawFontSize * pxUnitRatio + (hasEmoji ? rawFontSize * rawEmojiRatio + rawGap : 0);
-    const fitScale = estMaxW > (940 * scaleFactor) ? (940 * scaleFactor) / estMaxW : 1;
+    // Start big & bold (~80px at 1080p) and smoothly scale down only as needed to guarantee ONE crisp line
+    const targetMaxWidth = Math.round(960 * scaleFactor);
+    const preferredFontSize = lineUnits <= 16 ? 82 : lineUnits <= 22 ? 72 : 66;
+    const rawFontSize = Math.round(preferredFontSize * scaleFactor);
+    const estWidth = lineUnits * rawFontSize * pxUnitRatio + (hasEmoji ? rawFontSize * rawEmojiRatio + rawGap : 0);
+    const fitScale = estWidth > targetMaxWidth ? (targetMaxWidth / estWidth) : 1;
 
-    const fontSize = Math.max(Math.round(42 * scaleFactor), Math.round(rawFontSize * fitScale));
+    const fontSize = Math.max(Math.round(34 * scaleFactor), Math.round(rawFontSize * fitScale));
     const lineH = Math.round(fontSize * 1.18);
-    const textBlockH = wrappedLines.length * lineH;
+    const textBlockH = lineH;
 
-    // Position big bold white caption cleanly in the top black bar directly above video top edge
-    const capMarginAboveVid = Math.round(38 * scaleFactor);
-    const minTopY = Math.round(150 * scaleFactor);
+    // Position single-line bold white caption cleanly in the top black bar directly above video top edge
+    const capMarginAboveVid = Math.round(44 * scaleFactor);
+    const minTopY = Math.round(165 * scaleFactor);
     const capCenterY = Math.max(minTopY, videoY - Math.round(textBlockH / 2) - capMarginAboveVid);
 
-    const maxLineUnits = rawMaxLineUnits;
-    const lastLineUnits = measureWeightedChars(wrappedLines[wrappedLines.length - 1] || '');
+    const lastLineUnits = lineUnits;
     const pxPerUnit = fontSize * pxUnitRatio;
     const emojiSize = Math.round(fontSize * rawEmojiRatio);
     const emojiGap = rawGap;
 
-    const pillW = Math.min(Math.round(980 * scaleFactor), Math.max(Math.round(280 * scaleFactor), Math.round(maxLineUnits * pxPerUnit + (hasEmoji ? emojiSize + 56 * scaleFactor : 64 * scaleFactor))));
+    const pillW = Math.min(Math.round(1000 * scaleFactor), Math.max(Math.round(280 * scaleFactor), Math.round(lineUnits * pxPerUnit + (hasEmoji ? emojiSize + 56 * scaleFactor : 64 * scaleFactor))));
     const pillH = Math.max(Math.round(80 * scaleFactor), textBlockH + Math.round(34 * scaleFactor));
 
     if (captionBg) {
@@ -1530,13 +1525,13 @@ export async function renderCapCutStyleReel({
         outline: 0,
         shadow: 0,
         alignment: 5,
-        marginL: Math.round(50 * scaleFactor),
-        marginR: Math.round(50 * scaleFactor),
+        marginL: Math.round(40 * scaleFactor),
+        marginR: Math.round(40 * scaleFactor),
         marginV: 0
       },
       {
         name: 'WM',
-        fontName: 'Montserrat Thin Black',
+        fontName: 'Kabel',
         fontSize: Math.round(22 * scaleFactor),
         primaryHex: '#AAAAAA',
         alignment: 5
@@ -1546,17 +1541,13 @@ export async function renderCapCutStyleReel({
     const assEnd = formatAssTime(totalDuration + 2);
     const dialogues = [];
     const cx = Math.round(canvasW / 2);
-    const startLineY = capCenterY - Math.round(((wrappedLines.length - 1) * lineH) / 2);
+    const startLineY = capCenterY;
+    const lineX = hasEmoji ? Math.round(cx - (emojiGap + emojiSize) / 2) : cx;
 
-    wrappedLines.forEach((line, idx) => {
-      const isLast = idx === wrappedLines.length - 1;
-      const lineX = (isLast && hasEmoji) ? Math.round(cx - (emojiGap + emojiSize) / 2) : cx;
-      const ly = startLineY + idx * lineH;
-      dialogues.push({
-        style: 'Cap',
-        end: assEnd,
-        text: `{\\pos(${lineX},${ly})}${formatMixedScriptAss(line, captionFontName, 'Noto Sans Devanagari Black')}`
-      });
+    dialogues.push({
+      style: 'Cap',
+      end: assEnd,
+      text: `{\\pos(${lineX},${capCenterY})}${formatMixedScriptAss(singleLineText)}`
     });
 
     if (watermark) {

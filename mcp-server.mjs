@@ -32,10 +32,10 @@ import { publishToInstagram } from './ig_publisher.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const STUDIO_DIR = dirname(__filename);
-let PKG_VERSION = '4.0.0';
+let PKG_VERSION = '2.0.0';
 try {
   const pkg = JSON.parse(readFileSync(join(STUDIO_DIR, 'package.json'), 'utf8'));
-  PKG_VERSION = pkg.version || '4.0.0';
+  PKG_VERSION = pkg.version || '2.0.0';
 } catch (_) {}
 
 const EMOJI_ENUM = [
@@ -100,7 +100,7 @@ const TOOLS = [
   },
   {
     name: 'meme_render_yellow_header',
-    description: 'Render a 1080x1350 (4:5 Instagram Portrait) header meme with Montserrat Black 900 + Devanagari Hindi auto-fallback, smart multi-line wrap, iOS 3D emoji, optional PNG logo, SEO caption, and watermark.',
+    description: 'Render a 1080x1350 (4:5 Instagram Portrait) header meme with Inter 24pt Black + Kabel fonts, smart wrap, Google Noto Color Emoji, optional PNG logo, SEO caption, and watermark.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -346,13 +346,14 @@ const TOOLS = [
   },
   {
     name: 'meme_render_reel_pro',
-    description: 'Render creator exact CapCut-Style Pro Meme Reel v5.0 (60fps 1080p/2K/4K 9:16): pure black #000000 canvas, full-width centered muted video, large chunky Black-900 bold white Hinglish caption (80-88px Poppins Black) + Twemoji on black bar (NO grey pill by default), alpha-trimmed bottom-left reaction cutout flush inside video corner, auto Beat-Drop synced song hitting exact video_twist_sec, SFX cue, and optional A1 Memes video cutaway.',
+    description: 'Render creator exact CapCut-Style Pro Meme Reel v2.0 (60fps 1080p/2K/4K 9:16): pure black #000000 canvas, full-width centered muted video, strictly SINGLE-LINE bold white caption in Inter 24pt Black or Kabel + Google Noto Color Emoji on black bar (NO grey pill by default), alpha-trimmed bottom-left reaction cutout flush inside video corner, auto Beat-Drop synced song hitting exact video_twist_sec, SFX cue, and optional A1 Memes video cutaway.',
     inputSchema: {
       type: 'object',
       properties: {
         video_path: { type: 'string', description: 'Absolute path of downloaded raw video reel' },
-        caption_text: { type: 'string', description: 'Punchy Hinglish/Hindi top caption placed directly on top black bar above video (e.g. "ATM card ka kya")' },
+        caption_text: { type: 'string', description: 'Short punchy single-line caption placed directly on top black bar above video (e.g. "ATM card ka kya")' },
         emoji: { type: 'string', enum: EMOJI_ENUM, default: 'joy' },
+        caption_font: { type: 'string', enum: ['inter_black', 'kabel'], default: 'inter_black', description: 'Use ONLY bundled Inter 24pt Black or Kabel font' },
         sticker_path: { type: 'string', description: 'Optional bottom-left reaction cutout PNG path (auto-picks from A1 Memes if omitted)' },
         sticker_query: { type: 'string', description: 'Optional keyword to match sticker filename, or "none" to disable' },
         sticker_align: { type: 'string', enum: ['flush_bottom_left', 'overlap'], default: 'flush_bottom_left' },
@@ -625,6 +626,7 @@ async function handleMcpRequest(req) {
               verticalFocus: args.vertical_focus ?? 0.38,
               muteOriginal: args.mute_original !== false,
               captionBg: args.caption_bg === true,
+              captionFont: args.caption_font || 'inter_black',
               watermark: args.watermark || '',
               fps: args.fps || 60,
               qualityPreset: args.quality_preset || '1080p',
