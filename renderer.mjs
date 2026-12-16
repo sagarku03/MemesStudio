@@ -1069,6 +1069,10 @@ export async function renderReelMeme({
   watermark = '@soo_funny_memes',
   theme = 'yellow',
   audioPath = null,
+  songQuery = '',
+  songMood = '',
+  songDropSec = null,
+  videoTwistSec = null,
   duration = 7,
   motion = 'zoom_in',
   outputPath
@@ -1081,7 +1085,39 @@ export async function renderReelMeme({
   const emojiFile = getEmojiPath(emoji);
   const fps = 30;
   const totalFrames = Math.max(90, Math.min(450, Math.round(duration * fps))); // 3s to 15s
-  const hasAudio = Boolean(audioPath && existsSync(audioPath));
+
+  let resolvedAudio = audioPath;
+  if (!resolvedAudio && (songQuery || songMood)) {
+    const picked = resolveSongForReel({
+      songQuery,
+      songMood,
+      captionText: `${hookText} ${punchlineText}`.trim(),
+      emoji,
+      videoTwistSec: videoTwistSec ?? Number((duration * 0.35).toFixed(2)),
+      videoDurationSec: duration
+    });
+    if (picked.songPath) resolvedAudio = picked.songPath;
+  }
+  const hasAudio = Boolean(resolvedAudio && existsSync(resolvedAudio));
+  let audioAlignment = null;
+  if (hasAudio) {
+    const twistSec = (videoTwistSec !== null && videoTwistSec !== undefined)
+      ? Number(videoTwistSec)
+      : Number((duration * 0.35).toFixed(2));
+    let dropSec = songDropSec;
+    let songDur = null;
+    if (dropSec === null || dropSec === undefined) {
+      const analysis = await analyzeSongBestMoment(resolvedAudio);
+      dropSec = selectDropForTwist(analysis, twistSec);
+      songDur = analysis.durationSec || null;
+    }
+    audioAlignment = computeBeatSyncAlignment({
+      songDropSec: dropSec,
+      videoTwistSec: twistSec,
+      videoDurationSec: duration,
+      songDurationSec: songDur
+    });
+  }
 
   let zoomExpr = `min(zoom+0.0012,1.22)`;
   let xExpr = `(iw-iw/zoom)/2`;
@@ -1164,8 +1200,13 @@ export async function renderReelMeme({
     filterParts.push(`${cur}ass='${escapeAssFilterPath(assPath)}':fontsdir='${escapeAssFilterPath(FONTS_DIR)}'[outv]`);
 
     const inputs = ['-y', '-i', imagePath, '-i', emojiFile, '-i', pillPath];
+    let audioFilterOut = '3:a';
     if (hasAudio) {
-      inputs.push('-i', audioPath);
+      inputs.push('-ss', String(audioAlignment.audioStartSec), '-t', String(duration + 2), '-i', resolvedAudio);
+      const fadeSt = Math.max(0, duration - 0.35).toFixed(2);
+      const delayF = audioAlignment.delayMs > 0 ? `,adelay=${audioAlignment.delayMs}|${audioAlignment.delayMs}` : '';
+      filterParts.push(`[3:a]aresample=44100,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS${delayF},atrim=0:${duration},afade=t=out:st=${fadeSt}:d=0.35[outa]`);
+      audioFilterOut = '[outa]';
     } else {
       inputs.push('-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100');
     }
@@ -1174,7 +1215,7 @@ export async function renderReelMeme({
       ...inputs,
       '-filter_complex', filterParts.join('; '),
       '-map', '[outv]',
-      '-map', '3:a',
+      '-map', audioFilterOut,
       '-c:v', 'libx264',
       '-preset', 'fast',
       '-crf', '22',
@@ -1203,6 +1244,8 @@ export async function renderReelMeme({
     durationSeconds: duration,
     motion,
     hasCustomAudio: hasAudio,
+    songUsed: hasAudio ? resolvedAudio : null,
+    beatSync: audioAlignment,
     dimensions: '1080x1920 (9:16 Instagram Reel)',
     instagramSEO: seo
   };
@@ -1464,15 +1507,18 @@ export async function renderCapCutStyleReel({
   let beatAlignment = null;
   let detectedDropSec = songDropSec;
   if (hasSong) {
+    let songDur = null;
     if (detectedDropSec === null || detectedDropSec === undefined) {
       const analysis = await analyzeSongBestMoment(resolvedSong);
       detectedDropSec = selectDropForTwist(analysis, twistSec);
+      songDur = analysis.durationSec || null;
     }
 
     beatAlignment = computeBeatSyncAlignment({
       songDropSec: detectedDropSec,
       videoTwistSec: twistSec,
-      videoDurationSec: mainDuration
+      videoDurationSec: mainDuration,
+      songDurationSec: songDur
     });
   }
 
@@ -1614,7 +1660,7 @@ export async function renderCapCutStyleReel({
 
     let songIdx = -1;
     if (hasSong) {
-      inputs.push('-ss', String(beatAlignment.audioStartSec), '-t', String(mainDuration + 1), '-i', resolvedSong);
+      inputs.push('-ss', String(beatAlignment.audioStartSec), '-t', String(totalDuration + 2), '-i', resolvedSong);
       songIdx = nextIdx++;
     }
 
@@ -1706,7 +1752,7 @@ export async function renderCapCutStyleReel({
       const delayFilter = beatAlignment.delayMs > 0 ? `,adelay=${beatAlignment.delayMs}|${beatAlignment.delayMs}` : '';
       const songVol = useOrigAudio ? 0.55 : 0.96;
       const songTrimDur = hasCutaway ? mainDuration : totalDuration;
-      filterParts.push(`[${songIdx}:a]aresample=44100,aformat=channel_layouts=stereo${delayFilter},atrim=0:${songTrimDur},volume=${songVol}[songa]`);
+      filterParts.push(`[${songIdx}:a]aresample=44100,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS${delayFilter},atrim=0:${songTrimDur},volume=${songVol}[songa]`);
       audioBranches.push('[songa]');
     }
     if (hasSfx) {

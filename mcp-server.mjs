@@ -204,6 +204,9 @@ const TOOLS = [
         emoji: { type: 'string', enum: EMOJI_ENUM, default: 'joy' },
         theme: { type: 'string', enum: ['yellow', 'dark', 'light'], default: 'yellow' },
         audio_path: { type: 'string', description: 'Optional MP3/WAV/M4A audio track path (omit for silent MP4 ready for Instagram Trending Audio)' },
+        song_query: { type: 'string', description: 'Optional keyword/mood to auto-pick a song from /sdcard/Insta Music and sync to its best hook/drop' },
+        song_mood: { type: 'string', description: 'Optional explicit mood hint (e.g. "comedy", "sad", "gangster", "romantic", "party")' },
+        song_drop_sec: { type: 'number', description: 'Optional explicit song beat-drop timestamp in seconds' },
         duration: { type: 'number', description: 'Duration in seconds (3 to 15, default 7)', default: 7 },
         motion: { type: 'string', enum: ['zoom_in', 'zoom_out', 'pan_right'], default: 'zoom_in' },
         watermark: { type: 'string', default: '@soo_funny_memes' },
@@ -344,12 +347,12 @@ const TOOLS = [
   },
   {
     name: 'meme_analyze_song_drop',
-    description: 'Analyze sub-bass RMS energy of any local MP3/audio song via FFmpeg to automatically pinpoint its sharpest Beat Drop ("Best Moment") timestamp in seconds.',
+    description: 'Dual-band chorus-aware FFmpeg RMS analyzer (full-band + sub-bass) that skips quiet/spoken intros and pinpoints a song\'s iconic chorus / Beat Drop ("Best Moment") timestamp in seconds.',
     inputSchema: {
       type: 'object',
       properties: {
         song_path: { type: 'string', description: 'Absolute path to local MP3/audio file (from /sdcard/Insta Music)' },
-        max_scan_sec: { type: 'number', description: 'Max seconds from song start to scan (default: 75)', default: 75 }
+        max_scan_sec: { type: 'number', description: 'Max seconds from song start to scan (default: 120)', default: 120 }
       },
       required: ['song_path']
     }
@@ -540,6 +543,9 @@ async function handleMcpRequest(req) {
               emoji: args.emoji || 'joy',
               theme: args.theme || 'yellow',
               audioPath: args.audio_path || null,
+              songQuery: args.song_query || '',
+              songMood: args.song_mood || '',
+              songDropSec: args.song_drop_sec ?? null,
               duration: args.duration || 7,
               motion: args.motion || 'zoom_in',
               watermark: args.watermark || '@soo_funny_memes',
@@ -633,7 +639,7 @@ async function handleMcpRequest(req) {
             break;
           }
           case 'meme_analyze_song_drop': {
-            res = await analyzeSongBestMoment(args.song_path, args.max_scan_sec || 75);
+            res = await analyzeSongBestMoment(args.song_path, args.max_scan_sec || 120);
             break;
           }
           case 'meme_download_from_stream': {
