@@ -51,11 +51,12 @@ flowchart TD
 
 ---
 
-## 🛠️ Complete MCP Tools Reference (19 Tools)
+## 🛠️ Complete MCP Tools Reference (20 Tools)
 
 | Category | Tool Name | Purpose |
 | :--- | :--- | :--- |
-| **Pro Reel (v2.0)** | `meme_render_reel_pro` | Exact 60fps (`1080p/2K/4K`) Single-Line Inter Black / Kabel + Google Emojis + Flush Cutout + Beat Sync |
+| **Pro Reel (v2.0)** | `meme_render_reel_pro` | Exact 60fps (`1080p/2K/4K`) Single-Line Inter Black / Kabel + Google Emojis + Flush Cutout + Smart Song + Beat Sync |
+| **Smart Song Picker** | `meme_recommend_song` | Context, mood, Hinglish slang, language & beat-drop twist matcher across `/sdcard/Insta Music/` |
 | **Beat Sync (v2.0)** | `meme_analyze_song_drop` | FFmpeg sub-bass RMS analyzer to find any song's Beat Drop / Best Moment |
 | **Local Assets (v2.0)** | `meme_scan_local_assets` | Recursive vault scanner (`A1 Memes`, `Sagar Memes`, `Insta Music`, `Editing/SFX`, `Animeted Emoji`, `Downloads`) |
 | **Downloader (v2.0)** | `meme_download_from_stream` | Save progressive MP4 or merge DASH video+audio stream to `/sdcard/Download/` |

@@ -32,10 +32,10 @@ NEVER edit blindly! Inspect the downloaded video (`read_file` or extract frames 
 4. **Clean Framing (`crop_top_pct`, `crop_bottom_pct`, `auto_crop_black_bars`):** Crop away baked captions, black/white phone UI bars, or distractions so the subject fills the center width cleanly (`fit_mode: 'capcut_fullwidth'`).
 
 ### Stage 3: Select Authentic Assets from Creator's Mobile Vaults
-Call `meme_scan_local_assets` to browse across ALL phone folders recursively (deduplicated):
+Call `meme_recommend_song` (to match `/sdcard/Insta Music/` songs by plot, mood, Hinglish vibe, language & beat-drop twist fit) and `meme_scan_local_assets` (supports multi-word & Hinglish mood queries across all phone vaults):
 * **Meme Reaction Cutout PNGs (`stickers`):** `/sdcard/A1 Memes/`, `/sdcard/Documents/Sagar Memes/`, `/sdcard/Editing/Materials/2D Character Png/`, `/sdcard/Editing/Materials/Character Png/`, `/sdcard/Pictures/Picsart/`.
 * **Animated Emojis (`animated_emojis`):** `/sdcard/Editing/Materials/Animeted Emoji/`.
-* **Trending Songs (`songs`):** `/sdcard/Insta Music/` (exclusively mobile Insta Music folder).
+* **Trending Songs (`songs`):** `/sdcard/Insta Music/` (exclusively mobile Insta Music folder — descriptive `snake_case` filenames with title, artist, language & meme-mood tags; use `meme_recommend_song` or multi-word `song_query` / `song_mood` in `meme_render_reel_pro`).
 * **Sound Effects (`sfx`):** `/sdcard/A1 Memes/Memes Sound Effects/` and `/sdcard/Editing/Sound Effects/` (`Hits`, `Pop`, `Risers`, `Whoosh`, `Glitch`, `Camera Flash`, `Favourite`).
 * **Meme Video Cutaways (`clips`):** `/sdcard/A1 Memes/*.mp4`, `/sdcard/Editing/Materials/Green Screen/`.
 
@@ -76,9 +76,9 @@ Besides `meme_render_reel_pro`, all static & album tools remain included (using 
 
 ---
 
-## 3. COMPLETE MCP TOOLS REFERENCE (19 TOOLS)
+## 3. COMPLETE MCP TOOLS REFERENCE (20 TOOLS)
 
-* **Local Creator Assets & Beat Sync (v2.0):** `meme_scan_local_assets`, `meme_analyze_song_drop`, `meme_download_from_stream`, `meme_render_reel_pro`
+* **Local Creator Assets & Beat Sync (v2.0):** `meme_scan_local_assets`, `meme_recommend_song`, `meme_analyze_song_drop`, `meme_download_from_stream`, `meme_render_reel_pro`
 * **Trends & Templates:** `meme_fetch_all_trends`, `meme_fetch_india_trends`, `meme_fetch_twitter_trends`, `meme_fetch_templates`, `meme_download_template`
 * **Posts, Carousels & Photo Reels:** `meme_render_yellow_header`, `meme_render_tweet_card`, `meme_render_fake_chat`, `meme_render_three_panel`, `meme_render_carousel`, `meme_render_comparison`, `meme_render_split`, `meme_render_reel`
 * **Growth & Publishing:** `meme_generate_seo`, `meme_publish_instagram`

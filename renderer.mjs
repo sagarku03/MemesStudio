@@ -16,7 +16,8 @@ import {
   writeAssFile
 } from './lib/ass-builder.mjs';
 import { generateInstagramSEO } from './seo_helper.mjs';
-import { analyzeSongBestMoment, computeBeatSyncAlignment } from './lib/beat-sync.mjs';
+import { analyzeSongBestMoment, computeBeatSyncAlignment, selectDropForTwist } from './lib/beat-sync.mjs';
+import { resolveSongForReel } from './lib/song-selector.mjs';
 import { pickLocalAsset } from './local_assets.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1282,6 +1283,7 @@ export async function renderCapCutStyleReel({
   stickerAlign = 'flush_bottom_left',
   songPath = null,
   songQuery = '',
+  songMood = '',
   videoTwistSec = null,
   songDropSec = null,
   sfxPath = null,
@@ -1429,12 +1431,34 @@ export async function renderCapCutStyleReel({
     stkH = Math.max(32, Math.floor((stickerCrop.h * ratio) / 2) * 2);
   }
 
-  // Resolve song path & compute exact beat-drop synchronization
-  let resolvedSong = songPath;
-  if (!resolvedSong && songQuery) {
-    const pickedSong = pickLocalAsset({ category: 'songs', query: songQuery });
-    if (pickedSong) resolvedSong = pickedSong.path;
+  // Resolve song path cleanly (supports multi-word query, mood synonyms, or auto-context) & compute exact beat-drop sync
+  const twistSec = (videoTwistSec !== null && videoTwistSec !== undefined)
+    ? Number(videoTwistSec)
+    : Number((mainDuration * 0.45).toFixed(2));
+
+  let songSelection = {
+    songPath: null,
+    method: 'skipped_dialogue_clip',
+    matchScore: null,
+    matchedReasons: [],
+    alternatives: []
+  };
+  if (muteOriginal || songPath || songQuery || songMood) {
+    songSelection = resolveSongForReel({
+      songPath,
+      songQuery,
+      songMood,
+      captionText,
+      videoSummary,
+      topic,
+      keywords,
+      emoji,
+      videoTwistSec: twistSec,
+      videoDurationSec: mainDuration
+    });
   }
+
+  const resolvedSong = songSelection.songPath;
   const hasSong = Boolean(resolvedSong && existsSync(resolvedSong));
 
   let beatAlignment = null;
@@ -1442,11 +1466,8 @@ export async function renderCapCutStyleReel({
   if (hasSong) {
     if (detectedDropSec === null || detectedDropSec === undefined) {
       const analysis = await analyzeSongBestMoment(resolvedSong);
-      detectedDropSec = analysis.bestDropSec;
+      detectedDropSec = selectDropForTwist(analysis, twistSec);
     }
-    const twistSec = (videoTwistSec !== null && videoTwistSec !== undefined)
-      ? Number(videoTwistSec)
-      : Number((mainDuration * 0.45).toFixed(2));
 
     beatAlignment = computeBeatSyncAlignment({
       songDropSec: detectedDropSec,
@@ -1759,6 +1780,12 @@ export async function renderCapCutStyleReel({
     stickerUsed: hasSticker ? resolvedSticker : null,
     stickerAlign,
     songUsed: hasSong ? resolvedSong : null,
+    songSelection: {
+      method: songSelection.method,
+      matchScore: songSelection.matchScore,
+      matchedReasons: songSelection.matchedReasons,
+      alternatives: songSelection.alternatives
+    },
     sfxUsed: hasSfx ? resolvedSfx : null,
     beatSync: beatAlignment ? { songDropSec: detectedDropSec, ...beatAlignment } : null,
     captionBg,

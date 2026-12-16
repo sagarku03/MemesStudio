@@ -26,6 +26,7 @@ import {
 } from './renderer.mjs';
 import { scanLocalAssets } from './local_assets.mjs';
 import { analyzeSongBestMoment } from './lib/beat-sync.mjs';
+import { recommendSongsForVideo } from './lib/song-selector.mjs';
 import { downloadFromStream } from './media_downloader.mjs';
 import { generateInstagramSEO } from './seo_helper.mjs';
 import { publishToInstagram } from './ig_publisher.mjs';
@@ -310,14 +311,34 @@ const TOOLS = [
   },
   {
     name: 'meme_scan_local_assets',
-    description: 'Recursively scan creator mobile vaults (/sdcard/A1 Memes, /sdcard/Documents/Sagar Memes, /sdcard/Insta Music (songs), /sdcard/Editing/Sound Effects, /sdcard/Editing/Materials/Animeted Emoji, /sdcard/Download, Fonts) for reaction cutouts, animated emojis, songs, SFX, meme clips, and downloaded reels.',
+    description: 'Recursively scan creator mobile vaults (/sdcard/A1 Memes, /sdcard/Documents/Sagar Memes, /sdcard/Insta Music (songs), /sdcard/Editing/Sound Effects, /sdcard/Editing/Materials/Animeted Emoji, /sdcard/Download, Fonts) with smart multi-word & Hinglish mood relevance scoring.',
     inputSchema: {
       type: 'object',
       properties: {
         category: { type: 'string', enum: ['all', 'stickers', 'animated_emojis', 'songs', 'sfx', 'clips', 'downloads', 'fonts'], default: 'all' },
-        query: { type: 'string', description: 'Optional keyword filter (e.g. "superstar", "suspense", "picsart")' },
-        limit: { type: 'number', default: 25 },
+        query: { type: 'string', description: 'Optional multi-word keyword or Hinglish mood filter (e.g. "ek khatola", "sad heartbreak", "dhappa roast", "brad pitt")' },
+        limit: { type: 'number', default: 100 },
         sort_by: { type: 'string', enum: ['priority', 'newest'], default: 'priority' }
+      }
+    }
+  },
+  {
+    name: 'meme_recommend_song',
+    description: 'Recommend the top matching songs from /sdcard/Insta Music for a meme video by analyzing caption, full video summary, mood/vibe, Hinglish slang, language, and beat-drop twist alignment.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Optional song title, artist, vibe, or keywords (e.g. "sad heartbreak", "punjabi romantic", "dhappa", "ek khatola")' },
+        mood: { type: 'string', description: 'Optional mood tag (e.g. "comedy", "roast", "sad", "heartbreak", "romantic", "gangster", "sigma", "party", "yaari", "chaos", "devotional", "chill")' },
+        caption_text: { type: 'string', description: 'Meme caption text for automatic mood inference' },
+        video_summary: { type: 'string', description: 'Video plot/summary for automatic archetype & mood matching' },
+        topic: { type: 'string', description: 'Meme topic or niche' },
+        keywords: { type: 'array', items: { type: 'string' }, description: 'Extra keywords from the video' },
+        emoji: { type: 'string', enum: EMOJI_ENUM, description: 'Reaction emoji matching the vibe' },
+        language: { type: 'string', enum: ['any', 'hindi', 'punjabi', 'haryanvi', 'english', 'phonk', 'bhojpuri', 'tamil', 'marathi', 'malayalam', 'russian', 'spanish', 'telugu', 'instrumental'], default: 'any' },
+        video_twist_sec: { type: 'number', description: 'Timestamp in seconds where climax/twist hits (used to score zero-silence beat-drop fit)' },
+        video_duration_sec: { type: 'number', default: 15 },
+        limit: { type: 'number', default: 5 }
       }
     }
   },
@@ -361,8 +382,9 @@ const TOOLS = [
         sticker_path: { type: 'string', description: 'Optional bottom-left reaction cutout PNG path (auto-picks from A1 Memes if omitted)' },
         sticker_query: { type: 'string', description: 'Optional keyword to match sticker filename, or "none" to disable' },
         sticker_align: { type: 'string', enum: ['flush_bottom_left', 'overlap'], default: 'flush_bottom_left' },
-        song_path: { type: 'string', description: 'Optional MP3 song path from /sdcard/Insta Music' },
-        song_query: { type: 'string', description: 'Optional keyword to match song filename in /sdcard/Insta Music (e.g. "superstar", "hukum")' },
+        song_path: { type: 'string', description: 'Optional MP3 song path from /sdcard/Insta Music (or "none" for silent)' },
+        song_query: { type: 'string', description: 'Optional multi-word keyword/mood to match song in /sdcard/Insta Music (e.g. "sad heartbreak", "dhappa", "ek khatola", "punjabi swag", "romantic crush"); auto-picks by video context if omitted, or pass "none" to disable' },
+        song_mood: { type: 'string', description: 'Optional explicit mood hint for song selection (e.g. "comedy", "sad", "gangster", "romantic", "sigma", "yaari", "party", "chaos")' },
         video_twist_sec: { type: 'number', description: 'Exact timestamp in video (seconds) where climax/twist happens so song beat drop lands right on it!' },
         song_drop_sec: { type: 'number', description: 'Optional explicit song beat-drop timestamp in seconds (auto-detected if omitted)' },
         sfx_path: { type: 'string', description: 'Optional SFX file from Sound Effects folders' },
@@ -589,8 +611,24 @@ async function handleMcpRequest(req) {
             res = scanLocalAssets({
               category: args.category || 'all',
               query: args.query || '',
-              limit: Math.min(100, Math.max(1, args.limit || 25)),
+              limit: Math.min(250, Math.max(1, args.limit || 100)),
               sortBy: args.sort_by || 'priority'
+            });
+            break;
+          }
+          case 'meme_recommend_song': {
+            res = recommendSongsForVideo({
+              query: args.query || '',
+              mood: args.mood || '',
+              captionText: args.caption_text || '',
+              videoSummary: args.video_summary || '',
+              topic: args.topic || '',
+              keywords: args.keywords || [],
+              emoji: args.emoji || '',
+              language: args.language || 'any',
+              videoTwistSec: args.video_twist_sec ?? null,
+              videoDurationSec: args.video_duration_sec ?? 15,
+              limit: args.limit || 5
             });
             break;
           }
@@ -618,6 +656,7 @@ async function handleMcpRequest(req) {
               stickerAlign: args.sticker_align || 'flush_bottom_left',
               songPath: args.song_path || null,
               songQuery: args.song_query || '',
+              songMood: args.song_mood || '',
               videoTwistSec: args.video_twist_sec ?? null,
               songDropSec: args.song_drop_sec ?? null,
               sfxPath: args.sfx_path || null,
