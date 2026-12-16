@@ -15,14 +15,7 @@ export const LOCAL_ASSET_DIRS = {
     '/sdcard/Editing/Thumbnail/Emojis'
   ],
   songs: [
-    '/sdcard/A1 Memes/Memes Songs',
-    '/sdcard/Insta Music',
-    '/sdcard/Insta Music 2.0',
-    '/sdcard/Fov Music',
-    '/sdcard/Fv Songs',
-    '/sdcard/Memes Editing/Insta Music',
-    '/sdcard/Editing/Music',
-    '/sdcard/Download/1DM/Music'
+    '/sdcard/Insta Music'
   ],
   sfx: [
     '/sdcard/A1 Memes/Memes Sound Effects',

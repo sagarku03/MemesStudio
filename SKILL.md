@@ -1,6 +1,6 @@
 ---
 name: meme-studio
-description: Autonomous Indian Viral Meme & CapCut-Style Pro Reels Studio v2.0. Built from complete creator tutorial mastery: Instagram built-in browser discovery (2-day-old + 1M+ views filter), stream downloader to /sdcard/Download/, recursive mobile vaults (/sdcard/A1 Memes, Sagar Memes, Insta Music*, Editing/Sound Effects, Animeted Emoji, 1DM/Music), Beat-Drop Sync, strictly SINGLE-LINE Inter 24pt Black / Kabel White Caption (no grey pill box) + Google Noto Color Emojis + Flush Bottom-Left Alpha-Trimmed Cutout on Edge-to-Edge 9:16 60fps Black Letterbox Reels, plus Tweet/Chat/Carousel formats & 2025-2026 Instagram SEO.
+description: Autonomous Indian Viral Meme & CapCut-Style Pro Reels Studio v2.0. Built from complete creator tutorial mastery: Instagram built-in browser discovery (2-day-old + 1M+ views filter), stream downloader to /sdcard/Download/, recursive mobile vaults (/sdcard/A1 Memes, Sagar Memes, /sdcard/Insta Music, Editing/Sound Effects, Animeted Emoji), Beat-Drop Sync, strictly SINGLE-LINE Inter 24pt Black / Kabel White Caption (no grey pill box) + Google Noto Color Emojis + Flush Bottom-Left Alpha-Trimmed Cutout on Edge-to-Edge 9:16 60fps Black Letterbox Reels, plus Tweet/Chat/Carousel formats & 2025-2026 Instagram SEO.
 ---
 
 # MEME-STUDIO v2.0 (Master Indian Meme & Pro Reel Producer)
@@ -35,7 +35,7 @@ NEVER edit blindly! Inspect the downloaded video (`read_file` or extract frames 
 Call `meme_scan_local_assets` to browse across ALL phone folders recursively (deduplicated):
 * **Meme Reaction Cutout PNGs (`stickers`):** `/sdcard/A1 Memes/`, `/sdcard/Documents/Sagar Memes/`, `/sdcard/Editing/Materials/2D Character Png/`, `/sdcard/Editing/Materials/Character Png/`, `/sdcard/Pictures/Picsart/`.
 * **Animated Emojis (`animated_emojis`):** `/sdcard/Editing/Materials/Animeted Emoji/`.
-* **Trending Songs (`songs`):** `/sdcard/A1 Memes/Memes Songs/`, `/sdcard/Insta Music/`, `/sdcard/Insta Music 2.0/`, `/sdcard/Fov Music/`, `/sdcard/Fv Songs/`, `/sdcard/Editing/Music/`, `/sdcard/Download/1DM/Music/`.
+* **Trending Songs (`songs`):** `/sdcard/Insta Music/` (exclusively mobile Insta Music folder).
 * **Sound Effects (`sfx`):** `/sdcard/A1 Memes/Memes Sound Effects/` and `/sdcard/Editing/Sound Effects/` (`Hits`, `Pop`, `Risers`, `Whoosh`, `Glitch`, `Camera Flash`, `Favourite`).
 * **Meme Video Cutaways (`clips`):** `/sdcard/A1 Memes/*.mp4`, `/sdcard/Editing/Materials/Green Screen/`.
 

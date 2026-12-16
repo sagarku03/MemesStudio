@@ -1,6 +1,6 @@
 # 🚀 MemesStudio v2.0 — Autonomous Indian Viral Meme & CapCut-Style Pro Reels Studio
 
-> **Strictly Two Bundled Fonts (`Inter 24pt Black` & `Kabel`) · Official Google Noto Color Emojis · Single-Line Bold Top Captions · Automatic Song Beat-Drop Sync · Recursive Mobile Vaults Scanner (`A1 Memes`, `Sagar Memes`, `Insta Music`, `Editing/Sound Effects`, `Animeted Emoji`, `1DM/Music`) · Edge-to-Edge 9:16 60fps (`1080p`/`2K`/`4K`) Black-Letterbox Pro Reels · Sequential `+0.0.1` Auto-Versioning.**
+> **Strictly Two Bundled Fonts (`Inter 24pt Black` & `Kabel`) · Official Google Noto Color Emojis · Single-Line Bold Top Captions · Automatic Song Beat-Drop Sync · Recursive Mobile Vaults Scanner (`A1 Memes`, `Sagar Memes`, `Insta Music`, `Editing/Sound Effects`, `Animeted Emoji`) · Edge-to-Edge 9:16 60fps (`1080p`/`2K`/`4K`) Black-Letterbox Pro Reels · Sequential `+0.0.1` Auto-Versioning.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Version](https://img.shields.io/badge/Version-2.0.0-orange.svg)](https://github.com/sagarku03/MemesStudio/releases)
@@ -31,7 +31,7 @@ Or clone and run `./setup.sh`. Auto-installs FFmpeg, registers all **19 MCP tool
 - **🎵 Automatic Song Beat-Drop Detector & Sync (`meme_analyze_song_drop`):**
   - Profiles sub-bass RMS energy (`<= 180Hz`) to pinpoint the exact **Best Moment / Beat Drop** of any local track and lands it dead-on `video_twist_sec` with seamless buildup from `00:00`.
 - **📂 Recursive Deduplicated Phone Vault Scanner (`meme_scan_local_assets`):**
-  - Recursively scans `/sdcard/A1 Memes/`, `/sdcard/Documents/Sagar Memes/`, `/sdcard/Editing/Materials/*` (including `Animeted Emoji`, `2D Character Png`, `Character Png`), `/sdcard/Insta Music*`, `/sdcard/Editing/Music/`, `/sdcard/Download/1DM/Music/`, `/sdcard/Editing/Sound Effects/` (all SFX packs), `/sdcard/Fonts/`, and `/sdcard/Download/`.
+  - Recursively scans `/sdcard/A1 Memes/`, `/sdcard/Documents/Sagar Memes/`, `/sdcard/Editing/Materials/*` (including `Animeted Emoji`, `2D Character Png`, `Character Png`), `/sdcard/Insta Music/` (exclusive songs vault), `/sdcard/Editing/Sound Effects/` (all SFX packs), `/sdcard/Fonts/`, and `/sdcard/Download/`.
 - **⬇️ Browser-to-Download Video & DASH Stream Merger (`meme_download_from_stream`):**
   - Downloads progressive MP4s or merges split Instagram DASH video+audio streams directly into `/sdcard/Download/` using FFmpeg.
 
@@ -43,7 +43,7 @@ Or clone and run `./setup.sh`. Auto-installs FFmpeg, registers all **19 MCP tool
 flowchart TD
     IG["1. Built-in Browser: Instagram <=2d Old & 1M+ Views Discovery"] --> DL["2. media_downloader.mjs -> /sdcard/Download/"]
     DL --> Watch["3. AI Watches Video -> Plot, Clutter Crop, Dead-Tail Trim & Twist Sec"]
-    Assets["Recursive Phone Vaults: A1 Memes + Editing SFX/Music + Animeted Emoji"] --> Beat["4. beat-sync.mjs -> Song Best Moment Beat Drop"]
+    Assets["Recursive Phone Vaults: A1 Memes + Insta Music + Editing SFX + Animeted Emoji"] --> Beat["4. beat-sync.mjs -> Song Best Moment Beat Drop"]
     Watch --> Render["5. renderCapCutStyleReel (Single-Line Inter Black/Kabel + Google Emojis, 60fps)"]
     Beat --> Render
     Render --> Out["6. /sdcard/Download/Memes/Reels/ + SEO Caption (3-5 Hashtags)"]

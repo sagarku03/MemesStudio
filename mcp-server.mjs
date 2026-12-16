@@ -306,7 +306,7 @@ const TOOLS = [
   },
   {
     name: 'meme_scan_local_assets',
-    description: 'Recursively scan creator mobile vaults (/sdcard/A1 Memes, /sdcard/Documents/Sagar Memes, /sdcard/Insta Music*, /sdcard/Editing/Music, /sdcard/Editing/Sound Effects, /sdcard/Editing/Materials/Animeted Emoji, /sdcard/Download, Fonts) for reaction cutouts, animated emojis, songs, SFX, meme clips, and downloaded reels.',
+    description: 'Recursively scan creator mobile vaults (/sdcard/A1 Memes, /sdcard/Documents/Sagar Memes, /sdcard/Insta Music (songs), /sdcard/Editing/Sound Effects, /sdcard/Editing/Materials/Animeted Emoji, /sdcard/Download, Fonts) for reaction cutouts, animated emojis, songs, SFX, meme clips, and downloaded reels.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -323,7 +323,7 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        song_path: { type: 'string', description: 'Absolute path to local MP3/audio file' },
+        song_path: { type: 'string', description: 'Absolute path to local MP3/audio file (from /sdcard/Insta Music)' },
         max_scan_sec: { type: 'number', description: 'Max seconds from song start to scan (default: 75)', default: 75 }
       },
       required: ['song_path']
@@ -357,8 +357,8 @@ const TOOLS = [
         sticker_path: { type: 'string', description: 'Optional bottom-left reaction cutout PNG path (auto-picks from A1 Memes if omitted)' },
         sticker_query: { type: 'string', description: 'Optional keyword to match sticker filename, or "none" to disable' },
         sticker_align: { type: 'string', enum: ['flush_bottom_left', 'overlap'], default: 'flush_bottom_left' },
-        song_path: { type: 'string', description: 'Optional MP3 song path from mobile songs folders' },
-        song_query: { type: 'string', description: 'Optional keyword to match song filename (e.g. "superstar", "hukum")' },
+        song_path: { type: 'string', description: 'Optional MP3 song path from /sdcard/Insta Music' },
+        song_query: { type: 'string', description: 'Optional keyword to match song filename in /sdcard/Insta Music (e.g. "superstar", "hukum")' },
         video_twist_sec: { type: 'number', description: 'Exact timestamp in video (seconds) where climax/twist happens so song beat drop lands right on it!' },
         song_drop_sec: { type: 'number', description: 'Optional explicit song beat-drop timestamp in seconds (auto-detected if omitted)' },
         sfx_path: { type: 'string', description: 'Optional SFX file from Sound Effects folders' },
