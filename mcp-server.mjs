@@ -275,13 +275,17 @@ const TOOLS = [
   },
   {
     name: 'meme_generate_seo',
-    description: 'Generate 2025-2026 Instagram-optimized DM-share trigger Hinglish caption, 3-5 targeted hashtags, alt-text SEO, and best IST posting time.',
+    description: 'Generate 2025-2026 Instagram & Google Search SEO Pack: front-loaded <=125-char hook, long detailed full-video summary caption for dwell-time looping & semantic search, DM-share CTA, strictly 5 main video-related hashtags (zero generic spam tags), descriptive Alt Text, and best IST posting windows.',
     inputSchema: {
       type: 'object',
       properties: {
         topic: { type: 'string' },
         hook_text: { type: 'string' },
         punchline_text: { type: 'string' },
+        video_summary: { type: 'string', description: 'Long detailed summary of the entire video (plot, scene setup, action, twist/climax, comedy/reaction) for 2025-2026 Instagram SEO & Google indexing' },
+        hashtags: { type: 'array', items: { type: 'string' }, description: 'Optional up to 5 main video-specific hashtags (auto-extracted from video_summary/topic if omitted; strictly capped at 5)' },
+        keywords: { type: 'array', items: { type: 'string' }, description: 'Optional search keywords describing the video' },
+        niche: { type: 'string', enum: ['corporate', 'college', 'finance', 'relationship', 'family', 'cricket', 'desi_humor'] },
         format: { type: 'string', enum: ['post', 'reel', 'carousel'], default: 'post' },
         watermark: { type: 'string', default: '@soo_funny_memes' }
       },
@@ -383,6 +387,9 @@ const TOOLS = [
         quality_preset: { type: 'string', enum: ['1080p', '2k', '4k'], default: '1080p' },
         audio_fade_out_sec: { type: 'number', default: 0.35 },
         topic: { type: 'string' },
+        video_summary: { type: 'string', description: 'Long detailed summary of the entire video (scene setup, action, twist/climax, reaction) used to build the 2025-2026 Instagram SEO Pack delivered with the final video' },
+        hashtags: { type: 'array', items: { type: 'string' }, description: 'Optional up to 5 main video-related hashtags (strictly 5 relevant tags, zero spam tags)' },
+        keywords: { type: 'array', items: { type: 'string' }, description: 'Optional SEO search keywords matching the video plot' },
         output_path: { type: 'string' }
       },
       required: ['video_path', 'caption_text']
@@ -558,6 +565,10 @@ async function handleMcpRequest(req) {
               topic: args.topic || '',
               hookText: args.hook_text || '',
               punchlineText: args.punchline_text || '',
+              videoSummary: args.video_summary || '',
+              customHashtags: args.hashtags || [],
+              keywords: args.keywords || [],
+              niche: args.niche || 'desi_humor',
               format: args.format || 'post',
               watermark: args.watermark || '@soo_funny_memes'
             });
@@ -632,6 +643,9 @@ async function handleMcpRequest(req) {
               qualityPreset: args.quality_preset || '1080p',
               audioFadeOutSec: args.audio_fade_out_sec ?? 0.35,
               topic: args.topic || '',
+              videoSummary: args.video_summary || '',
+              hashtags: args.hashtags || [],
+              keywords: args.keywords || [],
               outputPath: args.output_path
             });
             break;

@@ -50,11 +50,16 @@ Every song has one iconic **Best Moment / Beat Drop** (regardless of lyric topic
 Follow EVERY visual rule proven in the creator's CapCut master workflow:
 * **Canvas & Aspect (`9:16` pure `#000000`):** `1080×1920` (supports `'1080p'`, `'2k'`, `'4k'`), **`60 fps`**, High bitrate (`CRF 17`, `+faststart`).
 * **Edge-to-Edge Video (`fit_mode: 'capcut_fullwidth'`):** Centered vertically inside pure black bars (~70% video height, clean top & bottom black bars, full `1080px` horizontal width without skinny side pillars).
-* **Single-Line Bold White Top Caption (`caption_bg: false`):** Short punchy Hinglish caption + **Google Noto Color Emoji** rendered strictly as **ONE single horizontal line** using ONLY **`Inter 24pt Black`** or **`Kabel`** (`caption_font: 'inter_black' | 'kabel'`), placed cleanly in the top black bar directly above the video (`#FFFFFF` directly on black `#000000` — **NO dark grey pill box**!).
+* **Single-Line Bold White Top Caption (`caption_bg: false`):** Short punchy Hinglish caption + **Google Noto Color Emoji** rendered strictly as **ONE single horizontal line** using ONLY **`Inter 24pt Black`** or **`Kabel`** (`caption_font: 'inter_black' | 'kabel'`), positioned tightly hugging directly above the video top edge (`capMarginAboveVid: 12px` at 1080p, `#FFFFFF` directly on black `#000000` — **NO dark grey pill box** and zero awkward floating gap!).
 * **Flush Bottom-Left Cutout PNG (`sticker_align: 'flush_bottom_left'`):** Auto-alpha-trimmed reaction PNG placed **100% flush** against the bottom-left inside edge of the video box (zero floating transparent gap), spanning the full clip.
 * **Muted Original Audio (`mute_original: true`):** Original audio zeroed first by default (set `false` only for dialogue-driven clips).
 * **Optional Reaction Cutaway & SFX:** Splice a brief `A1 Memes` reaction `.mp4` right after the punchline (`cutaway_clip_query`) or add `sfx_query` cues.
-* **Clean Export (Zero Unrequested Watermark):** Save to `/sdcard/Download/Memes/Reels/` alongside `_caption.txt` (DM-share trigger + **3–5 targeted hashtags**). Always leave `watermark: ''` unless explicitly requested.
+* **Mandatory 2025–2026 Instagram SEO Pack Delivered With Final Video:** Always pass `video_summary` (a long, detailed full-video storyline summary from opening scene to twist/reaction) and `hashtags` (strictly **5 main video-related hashtags**, zero generic `#viral`/`#explore`/`#fyp`/`#reels` spam) into `meme_render_reel_pro`. Every export saves to `/sdcard/Download/Memes/Reels/` alongside `_caption.txt` containing:
+  1. **Front-Loaded `<=125`-char SEO Hook** (appears before `...more` & in Instagram/Google Search snippets).
+  2. **Long Detailed Full-Video Summary** (boosts semantic NLP search, Google indexing & dwell-time loop retention).
+  3. **Sends-per-Reach (DM Share) + Comment CTA**.
+  4. **Strictly 5 Video-Related Hashtags** + **Descriptive SEO Alt Text** + **Best IST Posting Windows**.
+  **ALWAYS present the complete SEO Pack alongside the final video output.** Always leave `watermark: ''` unless explicitly requested.
 
 ---
 

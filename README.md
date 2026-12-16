@@ -22,7 +22,7 @@ Or clone and run `./setup.sh`. Auto-installs FFmpeg, registers all **19 MCP tool
 ## 🔥 What's New in v2.0 (Clean Creator Standard)
 
 - **🎬 Pixel-Accurate CapCut Pro Reel Engine (`meme_render_reel_pro`):**
-  - **Strictly Single-Line White Top Caption (`caption_bg: false`):** Uses ONLY bundled **`Inter 24pt Black`** or **`Kabel`** (`caption_font: 'inter_black' | 'kabel'`) on ONE clean horizontal line directly above the video (`#FFFFFF` on `#000000`, auto-scaled up to `82px` with zero multi-line overflow or grey pill box).
+  - **Strictly Single-Line White Top Caption (`caption_bg: false`):** Uses ONLY bundled **`Inter 24pt Black`** or **`Kabel`** (`caption_font: 'inter_black' | 'kabel'`) on ONE clean horizontal line hugging directly above the top edge of the video (`#FFFFFF` on `#000000`, auto-scaled up to `82px`, tight `12px` clearance with zero multi-line overflow or grey pill box).
   - **100% Google Noto Color Emojis:** Official Google Noto Color Emoji PNGs crisp-blended inline right next to captions & headers.
   - **60 fps Ultra-Smooth Export + `1080p` / `2K` / `4K` Quality Presets (`CRF 17`):** Matches CapCut `2K/4K @ 60fps` export pipeline cleanly.
   - **Edge-to-Edge Full-Width Center Framing (`fit_mode: 'capcut_fullwidth'`):** Fits action footage across the entire horizontal canvas width inside pure solid `#000000` top & bottom bars—no cramped side pillars!
@@ -46,7 +46,7 @@ flowchart TD
     Assets["Recursive Phone Vaults: A1 Memes + Insta Music + Editing SFX + Animeted Emoji"] --> Beat["4. beat-sync.mjs -> Song Best Moment Beat Drop"]
     Watch --> Render["5. renderCapCutStyleReel (Single-Line Inter Black/Kabel + Google Emojis, 60fps)"]
     Beat --> Render
-    Render --> Out["6. /sdcard/Download/Memes/Reels/ + SEO Caption (3-5 Hashtags)"]
+    Render --> Out["6. /sdcard/Download/Memes/Reels/ + Detailed Video Summary SEO Pack (5 Video Hashtags)"]
 ```
 
 ---
@@ -63,7 +63,7 @@ flowchart TD
 | **Templates** | `meme_fetch_templates`, `meme_download_template` | Free Memegen.link & Imgflip template library |
 | **Posts & Albums** | `meme_render_yellow_header`, `meme_render_tweet_card`, `meme_render_fake_chat`, `meme_render_three_panel`, `meme_render_comparison`, `meme_render_split`, `meme_render_carousel` | 1080×1350 4:5 Instagram posts & multi-slide carousels |
 | **Photo Reel** | `meme_render_reel` | 1080×1920 Ken Burns `zoompan` photo-to-reel |
-| **Growth & API** | `meme_generate_seo`, `meme_publish_instagram` | 2025–2026 DM-share captions (3–5 tags) + Meta Graph API publisher |
+| **Growth & API** | `meme_generate_seo`, `meme_publish_instagram` | 2025–2026 long detailed video-summary SEO Pack (<=125-char hook + strictly 5 video hashtags + Alt Text) + Meta Graph API publisher |
 
 ---
 

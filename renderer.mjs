@@ -1307,6 +1307,9 @@ export async function renderCapCutStyleReel({
   qualityPreset = '1080p',
   audioFadeOutSec = 0.35,
   topic = '',
+  videoSummary = '',
+  hashtags = [],
+  keywords = [],
   outputPath
 }) {
   if (!videoPath || !existsSync(videoPath)) {
@@ -1491,15 +1494,16 @@ export async function renderCapCutStyleReel({
     const lineH = Math.round(fontSize * 1.18);
     const textBlockH = lineH;
 
-    // Position single-line bold white caption cleanly in the top black bar directly above video top edge
-    const capMarginAboveVid = Math.round(44 * scaleFactor);
-    const minTopY = Math.round(165 * scaleFactor);
-    const capCenterY = Math.max(minTopY, videoY - Math.round(textBlockH / 2) - capMarginAboveVid);
-
     const lastLineUnits = lineUnits;
     const pxPerUnit = fontSize * pxUnitRatio;
     const emojiSize = Math.round(fontSize * rawEmojiRatio);
     const emojiGap = rawGap;
+
+    // Position single-line bold white caption hugging directly above video top edge (matching creator red-mark guide)
+    const visualHalfH = Math.round(Math.max(fontSize * 0.78, hasEmoji ? emojiSize : 0) / 2);
+    const capMarginAboveVid = Math.round(12 * scaleFactor);
+    const minTopY = Math.round(105 * scaleFactor);
+    const capCenterY = Math.max(minTopY, videoY - visualHalfH - capMarginAboveVid);
 
     const pillW = Math.min(Math.round(1000 * scaleFactor), Math.max(Math.round(280 * scaleFactor), Math.round(lineUnits * pxPerUnit + (hasEmoji ? emojiSize + 56 * scaleFactor : 64 * scaleFactor))));
     const pillH = Math.max(Math.round(80 * scaleFactor), textBlockH + Math.round(34 * scaleFactor));
@@ -1731,7 +1735,16 @@ export async function renderCapCutStyleReel({
   const { galleryPath, seo } = copyOutputAndSeo({
     outPath: out,
     subDir: 'Reels',
-    seoParams: { topic, hookText: cleanCaption, punchlineText: watermark || '', format: 'reel', watermark: watermark || '@soo_funny_memes' }
+    seoParams: {
+      topic,
+      hookText: cleanCaption,
+      punchlineText: '',
+      videoSummary,
+      customHashtags: hashtags,
+      keywords,
+      format: 'reel',
+      watermark: watermark || '@soo_funny_memes'
+    }
   });
 
   return {
@@ -1750,6 +1763,7 @@ export async function renderCapCutStyleReel({
     beatSync: beatAlignment ? { songDropSec: detectedDropSec, ...beatAlignment } : null,
     captionBg,
     dimensions: `${canvasW}x${canvasH} (${String(qualityPreset).toUpperCase()} 9:16 CapCut Pro Reel @ ${targetFps}fps)`,
+    seoPack: seo,
     instagramSEO: seo
   };
 }
