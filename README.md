@@ -31,7 +31,7 @@ Or clone and run `./setup.sh`. Auto-installs FFmpeg, registers all **27 MCP tool
 - **🎵 Automatic Song Beat-Drop Detector & Sync (`meme_analyze_song_drop`):**
   - Profiles sub-bass RMS energy (`<= 180Hz`) to pinpoint the exact **Best Moment / Beat Drop** of any local track and lands it dead-on `video_twist_sec` with seamless buildup from `00:00`.
 - **📂 Recursive Deduplicated Phone Vault Scanner (`meme_scan_local_assets`):**
-  - Recursively scans `/sdcard/A1 Memes/`, `/sdcard/Documents/Sagar Memes/`, `/sdcard/Editing/Materials/*` (including `Animeted Emoji`, `2D Character Png`, `Character Png`), `/sdcard/Insta Music/` (exclusive songs vault), `/sdcard/Editing/Sound Effects/` (all SFX packs), `/sdcard/Fonts/`, and `/sdcard/Download/`.
+  - Recursively scans `/sdcard/A1 Memes/Memes Images/` (exclusive background-removed stickers vault), `/sdcard/A1 Memes/`, `/sdcard/Documents/Sagar Memes/`, `/sdcard/Editing/Materials/*` (including `Animeted Emoji`), `/sdcard/Insta Music/` (exclusive songs vault), `/sdcard/Editing/Sound Effects/` (all SFX packs), `/sdcard/Fonts/`, and `/sdcard/Download/`.
 - **⬇️ Browser-to-Download Video & DASH Stream Merger (`meme_download_from_stream`):**
   - Downloads progressive MP4s or merges split Instagram DASH video+audio streams directly into `/sdcard/Download/` using FFmpeg.
 
@@ -43,7 +43,7 @@ Or clone and run `./setup.sh`. Auto-installs FFmpeg, registers all **27 MCP tool
 flowchart TD
     IG["1. Built-in Browser: Instagram <=2d Old & 1M+ Views Discovery"] --> DL["2. media_downloader.mjs -> /sdcard/Download/"]
     DL --> Watch["3. AI Watches Video -> Plot, Clutter Crop, Dead-Tail Trim & Twist Sec"]
-    Assets["Recursive Phone Vaults: A1 Memes + Insta Music + Editing SFX + Animeted Emoji"] --> Beat["4. beat-sync.mjs -> Song Best Moment Beat Drop"]
+    Assets["Recursive Phone Vaults: Memes Images + A1 Memes + Insta Music + Editing SFX + Animeted Emoji"] --> Beat["4. beat-sync.mjs -> Song Best Moment Beat Drop"]
     Watch --> Render["5. renderCapCutStyleReel (Single-Line Inter Black/Kabel + Google Emojis, 60fps)"]
     Beat --> Render
     Render --> Out["6. /sdcard/Download/Memes/Reels/ + Detailed Video Summary SEO Pack (5 Video Hashtags)"]
@@ -59,7 +59,7 @@ flowchart TD
 | **Pro Reel (v2.0)** | `meme_render_reel_pro` | Exact 60fps (`1080p/2K/4K`) Single-Line Inter Black / Kabel + Google Emojis + Flush Cutout + Smart Song (with same-day song dedup) + Beat Sync |
 | **Smart Song Picker** | `meme_recommend_song` | Context, mood, Hinglish slang, language & beat-drop twist matcher across `/sdcard/Insta Music/` |
 | **Beat Sync (v2.0)** | `meme_analyze_song_drop` | FFmpeg sub-bass RMS analyzer to find any song's Beat Drop / Best Moment |
-| **Local Assets (v2.0)** | `meme_scan_local_assets` | Recursive vault scanner (`A1 Memes`, `Sagar Memes`, `Insta Music`, `Editing/SFX`, `Animeted Emoji`, `Downloads`) |
+| **Local Assets (v2.0)** | `meme_scan_local_assets` | Recursive vault scanner (`A1 Memes/Memes Images`, `A1 Memes`, `Sagar Memes`, `Insta Music`, `Editing/SFX`, `Animeted Emoji`, `Downloads`) |
 | **Downloader (v2.0)** | `meme_download_from_stream` | Save progressive MP4 or merge DASH video+audio stream to `/sdcard/Download/` |
 | **Trends** | `meme_fetch_all_trends`, `meme_fetch_india_trends`, `meme_fetch_twitter_trends` | Google Trends India + Twitter/X India real-time discovery |
 | **Templates** | `meme_fetch_templates`, `meme_download_template` | Free Memegen.link & Imgflip template library |

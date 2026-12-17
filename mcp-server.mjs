@@ -615,7 +615,7 @@ const TOOLS = [
   },
   {
     name: 'meme_scan_local_assets',
-    description: 'Recursively scan creator mobile vaults (/sdcard/A1 Memes, /sdcard/Documents/Sagar Memes, /sdcard/Insta Music (songs), /sdcard/Editing/Sound Effects, /sdcard/Editing/Materials/Animeted Emoji, /sdcard/Download, Fonts) with smart multi-word & Hinglish mood relevance scoring.',
+    description: 'Recursively scan creator mobile vaults (/sdcard/A1 Memes/Memes Images (background-removed stickers), /sdcard/A1 Memes, /sdcard/Documents/Sagar Memes, /sdcard/Insta Music (songs), /sdcard/Editing/Sound Effects, /sdcard/Editing/Materials/Animeted Emoji, /sdcard/Download, Fonts) with smart multi-word & Hinglish mood relevance scoring.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -684,7 +684,7 @@ const TOOLS = [
         caption_text: { type: 'string', description: 'Short punchy single-line caption placed directly on top black bar above video (e.g. "ATM card ka kya")' },
         emoji: { type: 'string', enum: EMOJI_ENUM, default: 'joy' },
         caption_font: { type: 'string', enum: ['inter_black', 'kabel'], default: 'inter_black', description: 'Use ONLY bundled Inter 24pt Black or Kabel font' },
-        sticker_path: { type: 'string', description: 'Optional bottom-left reaction cutout PNG path (auto-picks from A1 Memes if omitted)' },
+        sticker_path: { type: 'string', description: 'Optional bottom-left reaction cutout PNG path (auto-picks exclusively from /sdcard/A1 Memes/Memes Images if omitted)' },
         sticker_query: { type: 'string', description: 'Optional keyword to match sticker filename, or "none" to disable' },
         sticker_align: { type: 'string', enum: ['flush_bottom_left', 'overlap'], default: 'flush_bottom_left' },
         song_path: { type: 'string', description: 'Optional MP3 song path from /sdcard/Insta Music (or "none" for silent)' },

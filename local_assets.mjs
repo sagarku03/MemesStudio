@@ -3,12 +3,7 @@ import { join, extname, basename } from 'node:path';
 
 export const LOCAL_ASSET_DIRS = {
   stickers: [
-    '/sdcard/A1 Memes',
-    '/sdcard/Memes Editing/A1 Memes',
-    '/sdcard/Documents/Sagar Memes',
-    '/sdcard/Editing/Materials/2D Character Png',
-    '/sdcard/Editing/Materials/Character Png',
-    '/sdcard/Pictures/Picsart'
+    '/sdcard/A1 Memes/Memes Images'
   ],
   animated_emojis: [
     '/sdcard/Editing/Materials/Animeted Emoji',
@@ -205,7 +200,7 @@ export function scoreAssetQuery(item, rawQuery, { category = '' } = {}) {
     if (nameLower.includes('_dupe_v2')) penalty -= 50;
     if (nameLower.includes('_48k_v2')) penalty -= 15;
   } else if (category === 'stickers') {
-    if (/^background_/.test(nameLower)) penalty -= 60;
+    if (/^(background|logo)_/i.test(nameLower)) penalty -= 60;
   }
 
   if (!q) return { score: 1 + penalty, directHits: [], synonymHits: [] };
@@ -277,7 +272,7 @@ export function scoreAssetQuery(item, rawQuery, { category = '' } = {}) {
 }
 
 /**
- * Recursively scan user's local device folders (/sdcard/A1 Memes, /sdcard/Insta Music, /sdcard/Editing/*, Downloads, Fonts).
+ * Recursively scan user's local device folders (/sdcard/A1 Memes/Memes Images, /sdcard/A1 Memes, /sdcard/Insta Music, /sdcard/Editing/*, Downloads, Fonts).
  */
 export function scanLocalAssets({
   category = 'all',
@@ -355,7 +350,7 @@ export function pickLocalAsset({ category, query = '' }) {
     const primary = list.filter(it => !/_dupe_v2|_48k_v2/i.test(it.name));
     if (primary.length > 0) list = primary;
   } else if (category === 'stickers') {
-    const cutouts = list.filter(it => !/^background_/i.test(it.name));
+    const cutouts = list.filter(it => !/^(background|logo)_/i.test(it.name));
     if (cutouts.length > 0) list = cutouts;
   }
 

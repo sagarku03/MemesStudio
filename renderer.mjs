@@ -1456,7 +1456,7 @@ export async function renderCapCutStyleReel({
   const videoX = Math.round((canvasW - scaledW) / 2);
   const videoY = Math.round((canvasH - scaledH) / 2);
 
-  // Resolve sticker PNG from /sdcard/A1 Memes (or Pictures/Picsart / Editing Character Png)
+  // Resolve background-removed sticker PNG exclusively from /sdcard/A1 Memes/Memes Images
   let resolvedSticker = stickerPath;
   if (!resolvedSticker && String(stickerQuery).toLowerCase() !== 'none') {
     const picked = pickLocalAsset({ category: 'stickers', query: stickerQuery });

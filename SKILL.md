@@ -33,7 +33,7 @@ NEVER edit blindly! Inspect the downloaded video (`read_file` or extract frames 
 
 ### Stage 3: Select Authentic Assets from Creator's Mobile Vaults
 Call `meme_recommend_song` (to match `/sdcard/Insta Music/` songs by plot, mood, Hinglish vibe, language & beat-drop twist fit) and `meme_scan_local_assets` (supports multi-word & Hinglish mood queries across all phone vaults):
-* **Meme Reaction Cutout PNGs (`stickers`):** `/sdcard/A1 Memes/`, `/sdcard/Documents/Sagar Memes/`, `/sdcard/Editing/Materials/2D Character Png/`, `/sdcard/Editing/Materials/Character Png/`, `/sdcard/Pictures/Picsart/`.
+* **Meme Reaction Cutout PNGs (`stickers`):** `/sdcard/A1 Memes/Memes Images/` (exclusively mobile background-removed reaction PNG folder — descriptive `character_reaction_mood.png` filenames).
 * **Animated Emojis (`animated_emojis`):** `/sdcard/Editing/Materials/Animeted Emoji/`.
 * **Trending Songs (`songs`):** `/sdcard/Insta Music/` (exclusively mobile Insta Music folder — descriptive `snake_case` filenames with title, artist, language & meme-mood tags; use `meme_recommend_song` or multi-word `song_query` / `song_mood` in `meme_render_reel_pro`).
 * **Sound Effects (`sfx`):** `/sdcard/A1 Memes/Memes Sound Effects/` and `/sdcard/Editing/Sound Effects/` (`Hits`, `Pop`, `Risers`, `Whoosh`, `Glitch`, `Camera Flash`, `Favourite`).
