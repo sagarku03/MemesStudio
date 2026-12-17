@@ -30,6 +30,8 @@ import { recommendSongsForVideo } from './lib/song-selector.mjs';
 import { downloadFromStream } from './media_downloader.mjs';
 import { generateInstagramSEO } from './seo_helper.mjs';
 import { publishToInstagram } from './ig_publisher.mjs';
+import { analyzeRawVideoForMeme } from './lib/video-analyzer.mjs';
+import { REEL_TYPE_PROFILES } from './lib/reel-classifier.mjs';
 import {
   clearSecureCredentials,
   getCredentialSecurityStatus,
@@ -90,9 +92,11 @@ try {
 } catch (_) {}
 
 const EMOJI_ENUM = [
-  'joy', 'sob', 'skull', 'drool', 'smirk', 'fire', 'eyes', 'money', 'devil', 'flushed',
+  'auto', 'joy', 'sob', 'skull', 'drool', 'smirk', 'fire', 'eyes', 'money', 'devil', 'flushed',
   'clown', 'hundred', 'mindblown', 'brokenheart', 'pointright', 'none'
 ];
+
+const REEL_TYPE_ENUM = Object.keys(REEL_TYPE_PROFILES);
 
 const TOOLS = [
   {
@@ -339,7 +343,9 @@ const TOOLS = [
         video_summary: { type: 'string', description: 'Long detailed summary of the entire video (plot, scene setup, action, twist/climax, comedy/reaction) for 2025-2026 Instagram SEO & Google indexing' },
         hashtags: { type: 'array', items: { type: 'string' }, description: 'Optional up to 5 main video-specific hashtags (auto-extracted from video_summary/topic if omitted; strictly capped at 5)' },
         keywords: { type: 'array', items: { type: 'string' }, description: 'Optional search keywords describing the video' },
-        niche: { type: 'string', enum: ['corporate', 'college', 'finance', 'relationship', 'family', 'cricket', 'desi_humor'] },
+        niche: { type: 'string', enum: ['corporate', 'college', 'finance', 'relationship', 'family', 'cricket', 'desi_humor', 'emotional', 'wholesome', 'sigma'] },
+        reel_type: { type: 'string', enum: REEL_TYPE_ENUM, description: 'Optional reel mood/tone category (funny_comedy, emotional_sad, wholesome_heartwarming, couple_romantic, sigma_motivation, savage_roast, shock_twist, relatable_daily)' },
+        mood: { type: 'string', description: 'Optional mood hint if reel_type omitted' },
         format: { type: 'string', enum: ['post', 'reel', 'carousel'], default: 'post' },
         watermark: { type: 'string', default: '@soo_funny_memes' }
       },
@@ -634,6 +640,7 @@ const TOOLS = [
       properties: {
         query: { type: 'string', description: 'Optional song title, artist, vibe, or keywords (e.g. "sad heartbreak", "punjabi romantic", "dhappa", "ek khatola")' },
         mood: { type: 'string', description: 'Optional mood tag (e.g. "comedy", "roast", "sad", "heartbreak", "romantic", "gangster", "sigma", "party", "yaari", "chaos", "devotional", "chill")' },
+        reel_type: { type: 'string', enum: REEL_TYPE_ENUM, description: 'Optional 8-category reel type for strict conflict filtering (e.g. keeps party/comedy tracks off emotional_sad reels)' },
         caption_text: { type: 'string', description: 'Meme caption text for automatic mood inference' },
         video_summary: { type: 'string', description: 'Video plot/summary for automatic archetype & mood matching' },
         topic: { type: 'string', description: 'Meme topic or niche' },
@@ -675,14 +682,42 @@ const TOOLS = [
     }
   },
   {
+    name: 'meme_analyze_raw_video',
+    description: 'Single-pass pre-edit analyzer BEFORE rendering: extracts 1 chronological storyboard contact-sheet image, detects spoken language/dialogue (Hindi/Hinglish -> preserve speech + ducked soft BGM vs English/Tamil/Telugu/non-Hindi -> 100% mute + full song), classifies reel mood (8 types: funny_comedy, emotional_sad, wholesome_heartwarming, couple_romantic, sigma_motivation, savage_roast, shock_twist, relatable_daily), pre-matches top Insta Music songs + Memes Images cutouts, and saves a temp .md/.json plan auto-deleted after render.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        video_path: { type: 'string', description: 'Absolute path of downloaded raw video' },
+        reel_type: { type: 'string', enum: REEL_TYPE_ENUM, description: 'Optional override for 8-category reel mood classification' },
+        spoken_language: { type: 'string', description: 'Optional spoken language override (e.g. "hi", "en", "ta", "te") if offline or pre-known' },
+        caption_hint: { type: 'string' },
+        video_summary_hint: { type: 'string' },
+        topic: { type: 'string' },
+        keywords: { type: 'array', items: { type: 'string' } },
+        emoji: { type: 'string', enum: EMOJI_ENUM },
+        frame_count: { type: 'number', default: 8, description: 'Number of storyboard frames in contact sheet (default: 8)' },
+        groq_transcribe: { type: 'boolean', default: true, description: 'Auto-detect language & transcript via Whisper if GROQ_API_KEY configured' },
+        save_temp_plan: { type: 'boolean', default: true, description: 'Save temporary .md + .json analysis plan (auto-deleted after meme_render_reel_pro)' },
+        exclude_songs: { type: 'array', items: { type: 'string' } },
+        exclude_stickers: { type: 'array', items: { type: 'string' } }
+      },
+      required: ['video_path']
+    }
+  },
+  {
     name: 'meme_render_reel_pro',
-    description: 'Render creator exact CapCut-Style Pro Meme Reel v2.0 (60fps 1080p/2K/4K 9:16): pure black #000000 canvas, full-width centered muted video, strictly SINGLE-LINE bold white caption in Inter 24pt Black or Kabel + Google Noto Color Emoji on black bar (NO grey pill by default), alpha-trimmed bottom-left reaction cutout flush inside video corner, auto Beat-Drop synced song hitting exact video_twist_sec, SFX cue, and optional A1 Memes video cutaway.',
+    description: 'Render creator exact CapCut-Style Pro Meme Reel v2.0 (60fps 1080p/2K/4K 9:16): pure black #000000 canvas, edge-to-edge full-width centered video, mood-matched single-line Inter 24pt Black/Kabel caption + Google Noto Emoji, mood-matched rotating cutout from /sdcard/A1 Memes/Memes Images, smart audio (Hindi dialogue + sidechain-ducked BGM vs 100% muted non-Hindi + beat-synced song), and auto-cleanup of temporary analysis_plan_path.',
     inputSchema: {
       type: 'object',
       properties: {
         video_path: { type: 'string', description: 'Absolute path of downloaded raw video reel' },
-        caption_text: { type: 'string', description: 'Short punchy single-line caption placed directly on top black bar above video (e.g. "ATM card ka kya")' },
-        emoji: { type: 'string', enum: EMOJI_ENUM, default: 'joy' },
+        caption_text: { type: 'string', description: 'Short punchy single-line caption placed directly on top black bar above video (e.g. "ATM card ka kya" or emotional caption)' },
+        emoji: { type: 'string', enum: EMOJI_ENUM, default: 'auto', description: 'Leave "auto" to auto-pick matching emoji from reel_type/caption (e.g. sob for sad, joy for funny)' },
+        reel_type: { type: 'string', enum: REEL_TYPE_ENUM, description: 'Reel mood category so songs, cutouts, emojis & SEO stay 100% true to emotional vs funny vs sigma vs wholesome tone' },
+        audio_mode: { type: 'string', enum: ['auto', 'mute_music_only', 'hindi_dialogue_bgm', 'original_only'], default: 'auto', description: 'hindi_dialogue_bgm keeps Hindi dialogue + sidechain-ducked soft BGM bed; mute_music_only mutes English/Tamil/Telugu/non-Hindi clips 100%; auto uses analysis plan or mute_original' },
+        spoken_language: { type: 'string', description: 'Detected/known speech language ("hi" keeps Hindi dialogue + soft BGM; "en"/"ta"/"te" mutes original speech 100%)' },
+        analysis_plan_path: { type: 'string', description: 'Path returned by meme_analyze_raw_video; skips redundant probing and auto-deletes temp .json/.md/storyboard after render' },
+        auto_cleanup_plan: { type: 'boolean', default: true, description: 'Automatically delete temporary analysis_plan_path & storyboard after render completes' },
         caption_font: { type: 'string', enum: ['inter_black', 'kabel'], default: 'inter_black', description: 'Use ONLY bundled Inter 24pt Black or Kabel font' },
         sticker_path: { type: 'string', description: 'Optional bottom-left reaction cutout PNG path (auto-picks varied mood-matched PNG exclusively from /sdcard/A1 Memes/Memes Images if omitted)' },
         sticker_query: { type: 'string', description: 'Optional reaction/mood/character keyword (e.g. "laugh", "crying", "smug", "shy", "sigma", "awkward"); leave empty for automatic video-mood matching & non-repeating rotation across all 90+ Memes Images cutouts, or pass "none" to disable' },
@@ -711,7 +746,7 @@ const TOOLS = [
         auto_crop_black_bars: { type: 'boolean', default: true },
         fit_mode: { type: 'string', enum: ['capcut_fullwidth', 'contain'], default: 'capcut_fullwidth' },
         vertical_focus: { type: 'number', description: '0.0=top, 0.5=center, 1.0=bottom when fitting tall source to 1080 full-width (default 0.38)', default: 0.38 },
-        mute_original: { type: 'boolean', default: true },
+        mute_original: { type: 'boolean', description: 'Optional override (when omitted, audio_mode / analysis_plan_path Hindi-dialogue rule decides automatically)' },
         caption_bg: { type: 'boolean', default: false },
         watermark: { type: 'string', default: '' },
         fps: { type: 'number', default: 60 },
@@ -940,6 +975,8 @@ async function handleMcpRequest(req) {
               customHashtags: args.hashtags || [],
               keywords: args.keywords || [],
               niche: args.niche || 'desi_humor',
+              reelType: args.reel_type || '',
+              mood: args.mood || '',
               format: args.format || 'post',
               watermark: args.watermark || '@soo_funny_memes'
             });
@@ -1152,6 +1189,7 @@ async function handleMcpRequest(req) {
             res = recommendSongsForVideo({
               query: args.query || '',
               mood: args.mood || '',
+              reelType: args.reel_type || '',
               captionText: args.caption_text || '',
               videoSummary: args.video_summary || '',
               topic: args.topic || '',
@@ -1179,11 +1217,34 @@ async function handleMcpRequest(req) {
             });
             break;
           }
+          case 'meme_analyze_raw_video': {
+            res = await analyzeRawVideoForMeme({
+              videoPath: args.video_path,
+              reelType: args.reel_type || '',
+              spokenLanguage: args.spoken_language || '',
+              captionHint: args.caption_hint || '',
+              videoSummaryHint: args.video_summary_hint || '',
+              topic: args.topic || '',
+              keywords: args.keywords || [],
+              emoji: args.emoji || '',
+              frameCount: args.frame_count || 8,
+              groqTranscribe: args.groq_transcribe !== false,
+              saveTempPlan: args.save_temp_plan !== false,
+              excludeSongs: args.exclude_songs || [],
+              excludeStickers: args.exclude_stickers || []
+            });
+            break;
+          }
           case 'meme_render_reel_pro': {
             res = await renderCapCutStyleReel({
               videoPath: args.video_path,
               captionText: args.caption_text,
-              emoji: args.emoji || 'joy',
+              emoji: args.emoji || 'auto',
+              reelType: args.reel_type || '',
+              audioMode: args.audio_mode || 'auto',
+              spokenLanguage: args.spoken_language || '',
+              analysisPlanPath: args.analysis_plan_path || null,
+              autoCleanupPlan: args.auto_cleanup_plan !== false,
               stickerPath: args.sticker_path || null,
               stickerQuery: args.sticker_query || '',
               stickerAlign: args.sticker_align || 'flush_bottom_left',
@@ -1211,7 +1272,7 @@ async function handleMcpRequest(req) {
               autoCropBlackBars: args.auto_crop_black_bars !== false,
               fitMode: args.fit_mode || 'capcut_fullwidth',
               verticalFocus: args.vertical_focus ?? 0.38,
-              muteOriginal: args.mute_original !== false,
+              muteOriginal: args.mute_original,
               captionBg: args.caption_bg === true,
               captionFont: args.caption_font || 'inter_black',
               watermark: args.watermark || '',

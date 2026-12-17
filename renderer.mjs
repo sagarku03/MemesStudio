@@ -20,6 +20,9 @@ import { analyzeSongBestMoment, computeBeatSyncAlignment, selectDropForTwist } f
 import { resolveSongForReel } from './lib/song-selector.mjs';
 import { resolveStickerForReel } from './lib/sticker-selector.mjs';
 import { getRecentlyUsedSongsToday, getRecentlyUsedStickers, recordRecentStickerUsed } from './lib/safety-guard.mjs';
+import { probeMedia, detectCropBounds } from './lib/media-probe.mjs';
+import { classifyReelType, decideAudioMode } from './lib/reel-classifier.mjs';
+import { loadAnalysisPlan, cleanupAnalysisPlan } from './lib/video-analyzer.mjs';
 import { pickLocalAsset } from './local_assets.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1253,60 +1256,10 @@ export async function renderReelMeme({
   };
 }
 
-/**
- * Probe media file duration, dimensions, and audio presence via FFmpeg.
- */
-function probeMedia(mediaPath) {
-  return new Promise((resolve, reject) => {
-    const p = spawn('ffmpeg', ['-i', mediaPath], { stdio: ['ignore', 'pipe', 'pipe'] });
-    let stderr = '';
-    p.stderr.on('data', d => stderr += d.toString());
-    p.on('close', () => {
-      const durMatch = stderr.match(/Duration:\s*(\d+):(\d+):([0-9.]+)/);
-      const duration = durMatch
-        ? parseInt(durMatch[1], 10) * 3600 + parseInt(durMatch[2], 10) * 60 + parseFloat(durMatch[3])
-        : 0;
-      const vidMatch = stderr.match(/Video:.*?,\s*(\d{2,5})x(\d{2,5})/);
-      const width = vidMatch ? parseInt(vidMatch[1], 10) : 1080;
-      const height = vidMatch ? parseInt(vidMatch[2], 10) : 1920;
-      const hasAudio = /Stream\s+#0:\d+.*Audio:/i.test(stderr);
-      resolve({ duration, width, height, hasAudio });
-    });
-    p.on('error', reject);
-  });
-}
-
-/**
- * Detect baked black letterbox bars in raw downloaded reels using FFmpeg cropdetect.
- */
-async function detectCropBounds(videoPath, sampleAtSec = 1.0) {
-  return new Promise(resolve => {
-    const p = spawn(
-      'ffmpeg',
-      ['-ss', String(sampleAtSec), '-t', '2', '-i', videoPath, '-vf', 'cropdetect=24:16:0', '-f', 'null', '-'],
-      { stdio: ['ignore', 'pipe', 'pipe'] }
-    );
-    let stderr = '';
-    p.stderr.on('data', d => stderr += d.toString());
-    p.on('close', () => {
-      const matches = [...stderr.matchAll(/crop=(\d+):(\d+):(\d+):(\d+)/g)];
-      if (matches.length === 0) return resolve(null);
-      const last = matches[matches.length - 1];
-      resolve({
-        w: parseInt(last[1], 10),
-        h: parseInt(last[2], 10),
-        x: parseInt(last[3], 10),
-        y: parseInt(last[4], 10)
-      });
-    });
-    p.on('error', () => resolve(null));
-  });
-}
-
 const QUALITY_PRESETS = {
-  '1080p': { width: 1080, height: 1920, crf: '17', preset: 'medium' },
-  '2k': { width: 1440, height: 2560, crf: '17', preset: 'medium' },
-  '4k': { width: 2160, height: 3840, crf: '18', preset: 'medium' }
+  '1080p': { width: 1080, height: 1920, crf: '17', preset: 'fast' },
+  '2k': { width: 1440, height: 2560, crf: '17', preset: 'fast' },
+  '4k': { width: 2160, height: 3840, crf: '18', preset: 'fast' }
 };
 
 /**
@@ -1316,13 +1269,18 @@ const QUALITY_PRESETS = {
  *  - Edge-to-edge full-width centered action video with dead intro/tail trimmed & clutter cropped
  *  - Strictly SINGLE-LINE Big Bold White (#FFFFFF) caption in Inter 24pt Black / Kabel + Google Noto Color Emoji (NO pill bg by default)
  *  - Auto alpha-trimmed transparent reaction PNG cutout placed 100% FLUSH at bottom-left inside video edge
- *  - Original clip muted by default; Beat-Synced song drops its Best Moment EXACTLY at videoTwistSec + crisp fade
+ *  - Smart audio logic: preserves Hindi dialogue + sidechain-ducked soft BGM bed, mutes non-Hindi audio 100% + full beat-synced song
  *  - Optional reaction video cutaway (.mp4 from A1 Memes) appended seamlessly after main punchline
  */
 export async function renderCapCutStyleReel({
   videoPath,
   captionText,
-  emoji = 'joy',
+  emoji = '',
+  reelType = '',
+  audioMode = 'auto',
+  spokenLanguage = '',
+  analysisPlanPath = null,
+  autoCleanupPlan = true,
   stickerPath = null,
   stickerQuery = '',
   stickerAlign = 'flush_bottom_left',
@@ -1341,7 +1299,7 @@ export async function renderCapCutStyleReel({
   cutawayClipPath = null,
   cutawayClipQuery = '',
   cutawayMaxSec = 3.5,
-  trimStart = 0,
+  trimStart = null,
   trimEnd = null,
   cropTopPct = 0,
   cropBottomPct = 0,
@@ -1350,7 +1308,7 @@ export async function renderCapCutStyleReel({
   autoCropBlackBars = true,
   fitMode = 'capcut_fullwidth',
   verticalFocus = 0.38,
-  muteOriginal = true,
+  muteOriginal = undefined,
   captionBg = false,
   captionFont = 'inter_black',
   watermark = '',
@@ -1370,60 +1328,111 @@ export async function renderCapCutStyleReel({
     throw new Error('captionText is required for CapCut-style meme reel.');
   }
 
-  const out = outputPath || join(STUDIO_DIR, `pro_reel_${Date.now()}.mp4`);
-  const presetCfg = QUALITY_PRESETS[String(qualityPreset || '1080p').toLowerCase()] || QUALITY_PRESETS['1080p'];
-  const canvasW = presetCfg.width;
-  const canvasH = presetCfg.height;
-  const scaleFactor = canvasW / 1080;
-  const targetFps = Math.max(24, Math.min(60, Number(fps) || 60));
+  const plan = analysisPlanPath ? loadAnalysisPlan(analysisPlanPath) : null;
+  let tempPlanCleaned = false;
 
-  const probe = await probeMedia(videoPath);
-  const rawDur = probe.duration > 0 ? probe.duration : 15;
+  try {
+    const out = outputPath || join(STUDIO_DIR, `pro_reel_${Date.now()}.mp4`);
+    const presetCfg = QUALITY_PRESETS[String(qualityPreset || '1080p').toLowerCase()] || QUALITY_PRESETS['1080p'];
+    const canvasW = presetCfg.width;
+    const canvasH = presetCfg.height;
+    const scaleFactor = canvasW / 1080;
+    const targetFps = Math.max(24, Math.min(60, Number(fps) || 60));
 
-  const tStart = Math.max(0, Number(trimStart) || 0);
-  const tEnd = (trimEnd !== null && trimEnd !== undefined)
-    ? Math.min(rawDur, Number(trimEnd))
-    : rawDur;
-  const mainDuration = Math.max(1.5, Number((tEnd - tStart).toFixed(2)));
+    const effectiveTrimStart = trimStart !== null && trimStart !== undefined
+      ? trimStart
+      : (plan?.timeline?.suggestedTrimStart ?? 0);
+    const hasManualCrop = (cropTopPct + cropBottomPct + cropLeftPct + cropRightPct) > 0;
 
-  // Optional reaction video cutaway (.mp4 from /sdcard/A1 Memes)
-  let resolvedCutaway = cutawayClipPath;
-  if (!resolvedCutaway && cutawayClipQuery) {
-    const pickedCut = pickLocalAsset({ category: 'clips', query: cutawayClipQuery });
-    if (pickedCut) resolvedCutaway = pickedCut.path;
-  }
-  const hasCutaway = Boolean(resolvedCutaway && existsSync(resolvedCutaway));
-  let cutProbe = null;
-  let cutawayDur = 0;
-  if (hasCutaway) {
-    cutProbe = await probeMedia(resolvedCutaway);
-    cutawayDur = Math.max(0.8, Math.min(Number(cutawayMaxSec) || 3.5, cutProbe.duration || 3.0));
-    cutawayDur = Number(cutawayDur.toFixed(2));
-  }
-
-  const totalDuration = Number((mainDuration + cutawayDur).toFixed(2));
-
-  // Resolve initial crop region (manual percentages take priority, else optional cropdetect)
-  let cropW = probe.width;
-  let cropH = probe.height;
-  let cropX = 0;
-  let cropY = 0;
-
-  const hasManualCrop = (cropTopPct + cropBottomPct + cropLeftPct + cropRightPct) > 0;
-  if (hasManualCrop) {
-    cropX = Math.round(probe.width * (cropLeftPct / 100));
-    cropY = Math.round(probe.height * (cropTopPct / 100));
-    cropW = Math.max(64, Math.round(probe.width * (1 - (cropLeftPct + cropRightPct) / 100)));
-    cropH = Math.max(64, Math.round(probe.height * (1 - (cropTopPct + cropBottomPct) / 100)));
-  } else if (autoCropBlackBars) {
-    const detected = await detectCropBounds(videoPath, Math.min(tStart + 1.0, rawDur * 0.5));
-    if (detected && detected.w >= 120 && detected.h >= 120) {
-      cropW = detected.w;
-      cropH = detected.h;
-      cropX = detected.x;
-      cropY = detected.y;
+    // Reuse cached probe & cropBounds from analysisPlanPath when available, else run in parallel for max speed
+    let probe = plan?.probe || null;
+    let detectedCrop = plan?.cropBounds || null;
+    if (!probe) {
+      if (!hasManualCrop && autoCropBlackBars && !detectedCrop) {
+        [probe, detectedCrop] = await Promise.all([
+          probeMedia(videoPath),
+          detectCropBounds(videoPath, Math.min((Number(effectiveTrimStart) || 0) + 1.0, 1.0))
+        ]);
+      } else {
+        probe = await probeMedia(videoPath);
+      }
+    } else if (!hasManualCrop && autoCropBlackBars && !detectedCrop) {
+      detectedCrop = await detectCropBounds(videoPath, Math.min((Number(effectiveTrimStart) || 0) + 1.0, (probe.duration || 10) * 0.4));
     }
-  }
+
+    const rawDur = probe.duration > 0 ? probe.duration : 15;
+    const effectiveTrimEnd = trimEnd !== null && trimEnd !== undefined
+      ? trimEnd
+      : (plan?.timeline?.suggestedTrimEnd ?? null);
+
+    const tStart = Math.max(0, Number(effectiveTrimStart) || 0);
+    const tEnd = (effectiveTrimEnd !== null && effectiveTrimEnd !== undefined)
+      ? Math.min(rawDur, Number(effectiveTrimEnd))
+      : rawDur;
+    const mainDuration = Math.max(1.5, Number((tEnd - tStart).toFixed(2)));
+
+    const activeSummary = videoSummary || plan?.speech?.transcript || '';
+    const typeProfile = classifyReelType({
+      reelType: reelType || plan?.classification?.reelType || '',
+      mood: songMood,
+      captionText,
+      videoSummary: activeSummary,
+      topic,
+      keywords,
+      transcript: plan?.speech?.transcript || '',
+      emoji: emoji && emoji !== 'auto' ? emoji : ''
+    });
+    const activeReelType = typeProfile.id;
+    const effectiveEmoji = (emoji && emoji !== 'auto') ? emoji : (plan?.classification?.suggestedEmoji || typeProfile.defaultEmoji || 'joy');
+    const effectiveSongMood = songMood || typeProfile.songMoods[0] || '';
+
+    const effectiveSpokenLang = spokenLanguage || plan?.speech?.detectedLanguage || '';
+    const requestedMode = (audioMode && audioMode !== 'auto')
+      ? audioMode
+      : (plan?.audioPlan?.audioMode || 'auto');
+    const audioDecision = decideAudioMode({
+      requestedAudioMode: requestedMode,
+      muteOriginal,
+      spokenLanguage: effectiveSpokenLang,
+      transcript: plan?.speech?.transcript || '',
+      hasAudio: probe.hasAudio
+    });
+    const effectiveMuteOrig = audioDecision.muteOriginal;
+
+    // Optional reaction video cutaway (.mp4 from /sdcard/A1 Memes)
+    let resolvedCutaway = cutawayClipPath;
+    if (!resolvedCutaway && cutawayClipQuery) {
+      const pickedCut = pickLocalAsset({ category: 'clips', query: cutawayClipQuery });
+      if (pickedCut) resolvedCutaway = pickedCut.path;
+    }
+    const hasCutaway = Boolean(resolvedCutaway && existsSync(resolvedCutaway));
+    let cutProbe = null;
+    let cutawayDur = 0;
+    if (hasCutaway) {
+      cutProbe = await probeMedia(resolvedCutaway);
+      cutawayDur = Math.max(0.8, Math.min(Number(cutawayMaxSec) || 3.5, cutProbe.duration || 3.0));
+      cutawayDur = Number(cutawayDur.toFixed(2));
+    }
+
+    const totalDuration = Number((mainDuration + cutawayDur).toFixed(2));
+
+    // Resolve initial crop region (manual percentages take priority, else pre-detected/optional cropdetect)
+    let cropW = probe.width;
+    let cropH = probe.height;
+    let cropX = 0;
+    let cropY = 0;
+
+    if (hasManualCrop) {
+      cropX = Math.round(probe.width * (cropLeftPct / 100));
+      cropY = Math.round(probe.height * (cropTopPct / 100));
+      cropW = Math.max(64, Math.round(probe.width * (1 - (cropLeftPct + cropRightPct) / 100)));
+      cropH = Math.max(64, Math.round(probe.height * (1 - (cropTopPct + cropBottomPct) / 100)));
+    } else if (autoCropBlackBars && detectedCrop && detectedCrop.w >= 120 && detectedCrop.h >= 120) {
+      cropW = detectedCrop.w;
+      cropH = detectedCrop.h;
+      cropX = detectedCrop.x;
+      cropY = detectedCrop.y;
+    }
 
   // Ensure initial crop coordinates stay valid even dimensions
   cropW = Math.max(64, Math.floor(cropW / 2) * 2);
@@ -1464,17 +1473,21 @@ export async function renderCapCutStyleReel({
     ...(Array.isArray(excludeStickers) ? excludeStickers : []),
     ...(avoidRecentStickers ? getRecentlyUsedStickers(35) : [])
   ];
-  const stickerSelection = resolveStickerForReel({
-    stickerPath,
-    stickerQuery,
-    captionText,
-    videoSummary,
-    topic,
-    keywords,
-    emoji,
-    songMood,
-    excludeStickers: mergedExcludeStickers
-  });
+  const canReusePlanSticker = !stickerPath && !stickerQuery && plan?.selectedAssets?.recommendedStickerPath && plan?.classification?.reelType === activeReelType && existsSync(plan.selectedAssets.recommendedStickerPath);
+  const stickerSelection = canReusePlanSticker
+    ? { stickerPath: plan.selectedAssets.recommendedStickerPath, method: 'analysis_plan_locked', matchedReasons: ['from_temp_analysis_plan'], excludedRecentCount: mergedExcludeStickers.length, alternatives: plan.selectedAssets.stickerAlternatives || [] }
+    : resolveStickerForReel({
+        stickerPath,
+        stickerQuery,
+        reelType: activeReelType,
+        captionText,
+        videoSummary: activeSummary,
+        topic,
+        keywords,
+        emoji: effectiveEmoji,
+        songMood: effectiveSongMood,
+        excludeStickers: mergedExcludeStickers
+      });
   const resolvedSticker = stickerSelection.stickerPath;
   const hasSticker = Boolean(resolvedSticker && existsSync(resolvedSticker));
   if (hasSticker && !stickerPath && avoidRecentStickers) {
@@ -1494,19 +1507,30 @@ export async function renderCapCutStyleReel({
     stkH = Math.max(32, Math.floor((stickerCrop.h * ratio) / 2) * 2);
   }
 
-  // Resolve song path cleanly (supports multi-word query, mood synonyms, or auto-context) & compute exact beat-drop sync
+  // Resolve song path cleanly (reuses pre-locked analysis plan song OR resolves mood-strictly) & compute exact beat-drop sync
   const twistSec = (videoTwistSec !== null && videoTwistSec !== undefined)
     ? Number(videoTwistSec)
-    : Number((mainDuration * 0.45).toFixed(2));
+    : (plan?.timeline?.estimatedTwistSec !== undefined ? Number(plan.timeline.estimatedTwistSec) : Number((mainDuration * 0.45).toFixed(2)));
 
   let songSelection = {
     songPath: null,
-    method: 'skipped_dialogue_clip',
+    method: 'original_only_no_bgm',
     matchScore: null,
     matchedReasons: [],
     alternatives: []
   };
-  if (muteOriginal || songPath || songQuery || songMood) {
+  const wantsSong = audioDecision.audioMode !== 'original_only' && String(songPath || '').toLowerCase() !== 'none' && String(songQuery || '').toLowerCase() !== 'none';
+  const canReusePlanSong = wantsSong && !songPath && !songQuery && !songMood && plan?.selectedAssets?.recommendedSongPath && plan?.classification?.reelType === activeReelType && existsSync(plan.selectedAssets.recommendedSongPath);
+
+  if (canReusePlanSong) {
+    songSelection = {
+      songPath: plan.selectedAssets.recommendedSongPath,
+      method: 'analysis_plan_locked',
+      matchScore: null,
+      matchedReasons: ['from_temp_analysis_plan'],
+      alternatives: plan.selectedAssets.songAlternatives || []
+    };
+  } else if (wantsSong) {
     const mergedExcludeSongs = [
       ...(Array.isArray(excludeSongs) ? excludeSongs : []),
       ...(avoidRecentSongsToday ? getRecentlyUsedSongsToday() : [])
@@ -1514,12 +1538,13 @@ export async function renderCapCutStyleReel({
     songSelection = resolveSongForReel({
       songPath,
       songQuery,
-      songMood,
+      songMood: effectiveSongMood,
+      reelType: activeReelType,
       captionText,
-      videoSummary,
+      videoSummary: activeSummary,
       topic,
       keywords,
-      emoji,
+      emoji: effectiveEmoji,
       videoTwistSec: twistSec,
       videoDurationSec: mainDuration,
       excludeSongs: mergedExcludeSongs
@@ -1530,7 +1555,7 @@ export async function renderCapCutStyleReel({
   const hasSong = Boolean(resolvedSong && existsSync(resolvedSong));
 
   let beatAlignment = null;
-  let detectedDropSec = songDropSec;
+  let detectedDropSec = songDropSec ?? (canReusePlanSong ? plan?.selectedAssets?.recommendedSongDropSec : null);
   if (hasSong) {
     let songDur = null;
     if (detectedDropSec === null || detectedDropSec === undefined) {
@@ -1556,7 +1581,7 @@ export async function renderCapCutStyleReel({
   const hasSfx = Boolean(resolvedSfx && existsSync(resolvedSfx));
 
   // Extract inline emojis & resolve crisp Twemoji overlay
-  const { cleanCaption, resolvedEmojiKey } = extractInlineEmojiAndCleanText(captionText, emoji);
+  const { cleanCaption, resolvedEmojiKey } = extractInlineEmojiAndCleanText(captionText, effectiveEmoji);
   const emojiFile = resolvedEmojiKey ? getEmojiPath(resolvedEmojiKey) : null;
   const hasEmoji = Boolean(emojiFile && existsSync(emojiFile));
 
@@ -1696,7 +1721,7 @@ export async function renderCapCutStyleReel({
     }
 
     let silentIdx = -1;
-    const useOrigAudio = !muteOriginal && probe.hasAudio;
+    const useOrigAudio = !effectiveMuteOrig && probe.hasAudio;
     const useCutAudio = hasCutaway && cutProbe?.hasAudio;
     if (!hasSong && !useOrigAudio && !hasSfx && !useCutAudio) {
       inputs.push('-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100');
@@ -1767,17 +1792,29 @@ export async function renderCapCutStyleReel({
 
     filterParts.push(`${cur}ass='${escapeAssFilterPath(assPath)}':fontsdir='${escapeAssFilterPath(FONTS_DIR)}'[outv]`);
 
-    // Audio Graph Mixing (with crisp short fade + cutaway dialogue support)
+    // Audio Graph Mixing (supports sidechain-ducked subtle BGM under Hindi speech, or 100% muted non-Hindi + full beat-synced song)
     const audioBranches = [];
+    const useSidechainDucking = Boolean(useOrigAudio && hasSong && audioDecision.duckSong);
+
     if (useOrigAudio) {
-      filterParts.push(`[0:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:${mainDuration},volume=0.85[origa]`);
+      if (useSidechainDucking) {
+        filterParts.push(`[0:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:${mainDuration},highpass=f=85,volume=${audioDecision.origVolume}[orig_raw]`);
+        filterParts.push(`[orig_raw]asplit=2[origa][origsc]`);
+      } else {
+        filterParts.push(`[0:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:${mainDuration},highpass=f=85,volume=${audioDecision.origVolume}[origa]`);
+      }
       audioBranches.push('[origa]');
     }
     if (hasSong) {
       const delayFilter = beatAlignment.delayMs > 0 ? `,adelay=${beatAlignment.delayMs}|${beatAlignment.delayMs}` : '';
-      const songVol = useOrigAudio ? 0.55 : 0.96;
-      const songTrimDur = hasCutaway ? mainDuration : totalDuration;
-      filterParts.push(`[${songIdx}:a]aresample=44100,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS${delayFilter},atrim=0:${songTrimDur},volume=${songVol}[songa]`);
+      const songVol = useOrigAudio ? audioDecision.songVolume : 0.96;
+      const songTrimDur = (useSidechainDucking || hasCutaway) ? mainDuration : totalDuration;
+      if (useSidechainDucking) {
+        filterParts.push(`[${songIdx}:a]aresample=44100,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS${delayFilter},atrim=0:${songTrimDur},volume=${songVol}[song_pre]`);
+        filterParts.push(`[song_pre][origsc]sidechaincompress=threshold=0.03:ratio=4:attack=35:release=320[songa]`);
+      } else {
+        filterParts.push(`[${songIdx}:a]aresample=44100,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS${delayFilter},atrim=0:${songTrimDur},volume=${songVol}[songa]`);
+      }
       audioBranches.push('[songa]');
     }
     if (hasSfx) {
@@ -1824,50 +1861,61 @@ export async function renderCapCutStyleReel({
     await runCmd('ffmpeg', args);
   });
 
-  const { galleryPath, seo } = copyOutputAndSeo({
-    outPath: out,
-    subDir: 'Reels',
-    seoParams: {
-      topic,
-      hookText: cleanCaption,
-      punchlineText: '',
-      videoSummary,
-      customHashtags: hashtags,
-      keywords,
-      format: 'reel',
-      watermark: watermark || '@soo_funny_memes'
-    }
-  });
+    const { galleryPath, seo } = copyOutputAndSeo({
+      outPath: out,
+      subDir: 'Reels',
+      seoParams: {
+        topic,
+        hookText: cleanCaption,
+        punchlineText: '',
+        videoSummary: activeSummary,
+        customHashtags: hashtags,
+        keywords,
+        reelType: activeReelType,
+        mood: effectiveSongMood,
+        format: 'reel',
+        watermark: watermark || '@soo_funny_memes'
+      }
+    });
 
-  return {
-    success: true,
-    outputPath: out,
-    galleryPath,
-    durationSeconds: totalDuration,
-    mainVideoDurationSeconds: mainDuration,
-    cutawayClipUsed: hasCutaway ? resolvedCutaway : null,
-    croppedRegion: { x: cropX, y: cropY, w: cropW, h: cropH },
-    videoBox: { x: videoX, y: videoY, w: scaledW, h: scaledH },
-    stickerUsed: hasSticker ? resolvedSticker : null,
-    stickerSelection: {
-      method: stickerSelection.method,
-      matchedReasons: stickerSelection.matchedReasons,
-      excludedRecentCount: stickerSelection.excludedRecentCount,
-      alternatives: stickerSelection.alternatives
-    },
-    stickerAlign,
-    songUsed: hasSong ? resolvedSong : null,
-    songSelection: {
-      method: songSelection.method,
-      matchScore: songSelection.matchScore,
-      matchedReasons: songSelection.matchedReasons,
-      alternatives: songSelection.alternatives
-    },
-    sfxUsed: hasSfx ? resolvedSfx : null,
-    beatSync: beatAlignment ? { songDropSec: detectedDropSec, ...beatAlignment } : null,
-    captionBg,
-    dimensions: `${canvasW}x${canvasH} (${String(qualityPreset).toUpperCase()} 9:16 CapCut Pro Reel @ ${targetFps}fps)`,
-    seoPack: seo,
-    instagramSEO: seo
-  };
+    return {
+      success: true,
+      outputPath: out,
+      galleryPath,
+      reelType: activeReelType,
+      audioMode: audioDecision.audioMode,
+      audioDecision,
+      durationSeconds: totalDuration,
+      mainVideoDurationSeconds: mainDuration,
+      cutawayClipUsed: hasCutaway ? resolvedCutaway : null,
+      croppedRegion: { x: cropX, y: cropY, w: cropW, h: cropH },
+      videoBox: { x: videoX, y: videoY, w: scaledW, h: scaledH },
+      stickerUsed: hasSticker ? resolvedSticker : null,
+      stickerSelection: {
+        method: stickerSelection.method,
+        matchedReasons: stickerSelection.matchedReasons,
+        excludedRecentCount: stickerSelection.excludedRecentCount,
+        alternatives: stickerSelection.alternatives
+      },
+      stickerAlign,
+      songUsed: hasSong ? resolvedSong : null,
+      songSelection: {
+        method: songSelection.method,
+        matchScore: songSelection.matchScore,
+        matchedReasons: songSelection.matchedReasons,
+        alternatives: songSelection.alternatives
+      },
+      sfxUsed: hasSfx ? resolvedSfx : null,
+      beatSync: beatAlignment ? { songDropSec: detectedDropSec, ...beatAlignment } : null,
+      captionBg,
+      tempPlanCleaned: Boolean(analysisPlanPath && autoCleanupPlan),
+      dimensions: `${canvasW}x${canvasH} (${String(qualityPreset).toUpperCase()} 9:16 CapCut Pro Reel @ ${targetFps}fps)`,
+      seoPack: seo,
+      instagramSEO: seo
+    };
+  } finally {
+    if (analysisPlanPath && autoCleanupPlan) {
+      cleanupAnalysisPlan(analysisPlanPath);
+    }
+  }
 }

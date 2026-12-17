@@ -1,4 +1,5 @@
 import { writeFileSync } from 'node:fs';
+import { classifyReelType } from './lib/reel-classifier.mjs';
 
 const NICHE_CONFIG = {
   corporate: {
@@ -35,6 +36,75 @@ const NICHE_CONFIG = {
     label: 'Indian Hinglish comedy & relatable desi humor',
     tags: ['#IndianMemes', '#DesiMemes', '#HinglishComedy', '#DesiHumor', '#RelatableIndia'],
     keywords: ['indian funny reels', 'desi comedy video', 'hinglish meme reel']
+  },
+  emotional: {
+    label: 'heart-touching emotional feelings & real life stories',
+    tags: ['#EmotionalReels', '#HeartTouching', '#DesiFeelings', '#DeepThoughts', '#RelatableIndia'],
+    keywords: ['emotional hindi reel', 'heart touching video', 'sad relatable story']
+  },
+  wholesome: {
+    label: 'wholesome kindness & heartwarming humanity moments',
+    tags: ['#WholesomeIndia', '#Heartwarming', '#HumanityFirst', '#KindnessMatters', '#PureVibes'],
+    keywords: ['wholesome indian reel', 'heartwarming video india', 'kindness story reel']
+  },
+  sigma: {
+    label: 'sigma mindset, comeback & self-improvement focus',
+    tags: ['#SigmaMindset', '#ComebackSeason', '#SelfImprovement', '#DisciplineDaily', '#MindsetIndia'],
+    keywords: ['sigma comeback reel', 'motivation hindi reel', 'mindset grind india']
+  }
+};
+
+const TONE_TEMPLATES = {
+  emotional_sad: {
+    ctas: [
+      'Agar ye baat dil ko chhoo gayi ho to save karo aur kisi khaas ko zaroor bhejo ❤️‍🩹👇',
+      'Bahut kam log ye sach samajh paate hain — aapko kaisa laga comment me dil ki baat likho 🥺👇',
+      'End tak dekh kar agar aankhon me nami aa gayi ho to ❤️ zaroor chhod kar jana 🥀👇'
+    ],
+    followPrefix: 'Aisi hi dil ko chhoone wali real-life stories aur deep reels ke liye follow karo',
+    followEmoji: '❤️‍🩹',
+    buildParagraphs: ({ subject, cleanHook, cleanPunch, nicheCfg, watermark }) => [
+      `Dil Ki Kahani (${subject}): Shuruat bilkul real aur relatable ${nicheCfg.label} pal se hoti hai${cleanHook ? ` jahan "${cleanHook}" wala moment dekh kar har kisi ko apni zindagi ya apno ki yaad aa jati hai` : ''}. Jaise-jaise scene aage badhta hai, khamoshi aur emotion itna gehra hota jata hai ki shabdon ki zaroorat hi nahi padti.`,
+      cleanPunch
+        ? `Dil Chhoo Lene Wala Climax: Jab "${cleanPunch}" wala pal aata hai aur soft background music hit karta hai, to seedha dil par asar karta hai. Yahi sachchai is reel ko save aur share karne layak banati hai.`
+        : `Emotional Climax aur Feel: Video ka har second aur music timing itna real lagta hai ki pehli baar dekhne ke baad aap dobara sochne lagte ho. Aisi hi dil se judi kahaniyon ke liye ${watermark} ke sath jude rehna.`
+    ]
+  },
+  wholesome: {
+    ctas: [
+      'Aise pyaare logon ke liye comment me ek ❤️ zaroor chhodna aur apno ke sath share karo 🥹👇',
+      'Is reel ne din bana diya — us ek insaan ko bhejo jiska dil bilkul itna hi saaf hai ✨👇'
+    ],
+    followPrefix: 'Roz thodi positivity aur heartwarming moments ke liye follow karo',
+    followEmoji: '🥹',
+    buildParagraphs: ({ subject, cleanHook, nicheCfg, watermark }) => [
+      `Pyara Sa Moment (${subject}): Shuruat ek simple si situation se hoti hai${cleanHook ? ` jahan "${cleanHook}" dekh kar chehre par khud-ba-khud muskaan aa jati hai` : ''}. Aaj ke busy daur me aise sachche ${nicheCfg.label} pal dekh kar dil khush ho jata hai.`,
+      `Sabse Khoobsurat Pal: Video ka end dikhata hai ki chhoti si kindness kisi ka poora din badal sakti hai. Positivity aur acche vibes ke liye ${watermark} ko follow karna mat bhulna.`
+    ]
+  },
+  romantic: {
+    ctas: [
+      'Apne us special insaan ko tag ya DM karo jisko dekh kar yahi vibe aati hai 🥺❤️👇',
+      'Bina kuch bole ye reel bhej do — wo khud samajh jayenge 💫👇'
+    ],
+    followPrefix: 'Dil se judi cute aur romantic vibes ke liye follow karo',
+    followEmoji: '❤️',
+    buildParagraphs: ({ subject, cleanHook }) => [
+      `Cute Si Vibe (${subject}): Pehli nazar se hi ${cleanHook ? `"${cleanHook}" wala moment` : 'ye pyara sa scene'} dil jeet leta hai. Har frame me ek soft aur genuine chemistry mehsoos hoti hai.`,
+      `Loop-Worthy Moment: Music aur expression ka combo itna pyaara baitha hai ki baar-baar dekhne ka mann karta hai.`
+    ]
+  },
+  sigma: {
+    ctas: [
+      'Jo log chupchaap apne goal par kaam kar rahe hain wo 💯 comment karein ⚡👇',
+      'Apne us bhai ko bhejo jo ab comeback mode me aa chuka hai 👑👇'
+    ],
+    followPrefix: 'Daily focus, mindset aur comeback energy ke liye follow karo',
+    followEmoji: '⚡',
+    buildParagraphs: ({ subject, cleanHook, watermark }) => [
+      `Mindset Shift (${subject}): Shuruat me situation mushkil dikhti hai${cleanHook ? ` jab "${cleanHook}" wala phase aata hai` : ''}, lekin asli fark reaction aur discipline se padta hai.`,
+      `Comeback Mode: Beat drop ke sath focus aur confidence bilkul clear message deta hai — kam shor, zyada result. Roz mindset boost ke liye ${watermark} ko follow karein.`
+    ]
   }
 };
 
@@ -73,7 +143,10 @@ const SHARE_TRIGGERS = [
   'End tak dekhna miss mat karna — aur us ek bande ko tag karo jo same situation me phansa tha 📌👇'
 ];
 
-function detectNiche(combinedText, fallbackNiche = 'desi_humor') {
+function detectNiche(combinedText, fallbackNiche = 'desi_humor', seoTone = 'comedy') {
+  if (seoTone === 'emotional_sad') return 'emotional';
+  if (seoTone === 'wholesome') return 'wholesome';
+  if (seoTone === 'sigma') return 'sigma';
   if (/office|monday|salary|corporate|boss|meeting|wfh|appraisal|manager|hr\b/.test(combinedText)) return 'corporate';
   if (/exam|college|degree|teacher|school|backbencher|hostel|assignment|viva/.test(combinedText)) return 'college';
   if (/sensex|nifty|stock\s*market|share\s*market|gold|tax|cashback|paisa|rupee|emi|budget|petrol/.test(combinedText)) return 'finance';
@@ -253,6 +326,7 @@ function buildDetailedVideoSummary({
   punchlineText = '',
   topic = '',
   nicheCfg,
+  toneTemplate = null,
   watermark = '@soo_funny_memes'
 }) {
   const trimmedSummary = String(videoSummary || '').trim();
@@ -270,6 +344,11 @@ function buildDetailedVideoSummary({
   }
 
   const subject = cleanTopic || cleanHook || nicheCfg.label;
+  if (toneTemplate?.buildParagraphs) {
+    parts.push(...toneTemplate.buildParagraphs({ subject, cleanHook, cleanPunch, nicheCfg, watermark }));
+    return parts.join('\n\n');
+  }
+
   parts.push(
     `Pure Video Ki Kahani (${subject}): Shuruat bilkul normal aur relatable ${nicheCfg.label} setup se hoti hai${cleanHook ? ` jahan "${cleanHook}" wala scene dekh kar har kisi ko apni real-life situation yaad aa jati hai` : ''}. Jaise-jaise clip aage badhti hai, tension aur comedy dono build hote hain aur bilkul unexpected twist par pura mood palat jata hai.`
   );
@@ -299,12 +378,16 @@ export function generateInstagramSEO({
   customHashtags = [],
   keywords = [],
   niche = 'desi_humor',
+  reelType = '',
+  mood = '',
   format = 'post',
   watermark = '@soo_funny_memes',
   saveSidecarPath = null
 } = {}) {
   const combined = `${topic} ${hookText} ${punchlineText} ${videoSummary}`.toLowerCase();
-  const detectedNiche = detectNiche(combined, niche);
+  const typeProfile = classifyReelType({ reelType, mood, captionText: hookText, videoSummary, topic, keywords });
+  const toneTemplate = TONE_TEMPLATES[typeProfile.seoTone] || null;
+  const detectedNiche = detectNiche(combined, niche, typeProfile.seoTone);
   const nicheCfg = NICHE_CONFIG[detectedNiche] || NICHE_CONFIG.desi_humor;
 
   const hashtags = buildVideoHashtags({
@@ -338,11 +421,15 @@ export function generateInstagramSEO({
     punchlineText,
     topic,
     nicheCfg,
+    toneTemplate,
     watermark
   });
 
-  const hookIdx = Math.abs((hookText.length + punchlineText.length + detailedSummary.length) % SHARE_TRIGGERS.length);
-  const shareTrigger = SHARE_TRIGGERS[hookIdx];
+  const ctaList = toneTemplate?.ctas || SHARE_TRIGGERS;
+  const hookIdx = Math.abs((hookText.length + punchlineText.length + detailedSummary.length) % ctaList.length);
+  const shareTrigger = ctaList[hookIdx];
+  const followPrefix = toneTemplate?.followPrefix || `Daily relatable ${nicheCfg.label} reels ke liye follow karo`;
+  const followEmoji = toneTemplate?.followEmoji || '🔥';
 
   const caption = [
     headlineHook,
@@ -350,7 +437,7 @@ export function generateInstagramSEO({
     detailedSummary,
     '',
     `${shareTrigger}`,
-    `Daily relatable ${nicheCfg.label} reels ke liye follow karo ${watermark} 🔥`,
+    `${followPrefix} ${watermark} ${followEmoji}`,
     '',
     hashtags.join(' ')
   ].join('\n');
@@ -360,6 +447,7 @@ export function generateInstagramSEO({
 
   const seo = {
     niche: detectedNiche,
+    reelType: typeProfile.id,
     format,
     headlineHook,
     videoSummary: detailedSummary,

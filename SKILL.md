@@ -24,12 +24,16 @@ When asked to hunt viral Instagram Reels using the built-in browser (`browser_mc
    * Call `meme_download_from_stream` to save/merge directly into `/sdcard/Download/`.
    * Always unlock browser (`browser_lock` `locked=false`) when done!
 
-### Stage 2: Play & Understand the Raw Video BEFORE Editing ("Video ko play karke samajh lo")
-NEVER edit blindly! Inspect the downloaded video (`read_file` or extract frames via `ffmpeg`) first:
-1. **Plot & Caption Idea:** Understand the comedy/irony so your 1-line Hinglish caption hits immediately (`"ATM card ka kya 😂"`).
-2. **Exact Twist / Climax Moment (`video_twist_sec`):** Identify the exact second the punchline/reveal happens.
-3. **Dead Parts (`trim_start`, `trim_end`):** Cut out boring intro pauses and non-engaging ending tails so every second retains viewers.
-4. **Clean Framing (`crop_top_pct`, `crop_bottom_pct`, `auto_crop_black_bars`):** Crop away baked captions, black/white phone UI bars, or distractions so the subject fills the center width cleanly (`fit_mode: 'capcut_fullwidth'`).
+### Stage 2: One-Pass Pre-Edit Video Analysis (`meme_analyze_raw_video`) — NEVER Edit Blindly!
+Before calling `meme_render_reel_pro`, run **`meme_analyze_raw_video`** ONCE on the raw video:
+1. Inspect `storyboardPath` (single 8-frame chronological contact-sheet image via `read_file`) + detected `speech` transcript/language to understand the FULL story, visual frames, spoken dialogue, trim points, and exact climax/twist second (`video_twist_sec`).
+2. **8-Category Reel Mood Classification (`reel_type`) — Not Everything Is Funny!:**
+   * Classify truthfully from the video content: `funny_comedy`, `emotional_sad`, `wholesome_heartwarming`, `couple_romantic`, `sigma_motivation`, `savage_roast`, `shock_twist`, `relatable_daily`.
+   * **Strict Tone Law:** An **`emotional_sad`** or **`wholesome_heartwarming`** video MUST get emotional/heartwarming songs (never comedy/party bhangra!), emotional cutouts (never laughing PNGs!), emotional top emoji (`sob` / `brokenheart` / `flushed`), and dil-touching emotional Hinglish SEO captions/hashtags!
+3. **Hindi Dialogue vs Non-Hindi Audio Rule (`audio_mode`):**
+   * **Hindi / Hinglish Dialogue (`audio_mode: 'hindi_dialogue_bgm'`):** If people in the clip are speaking Hindi/Hinglish (target audience understands Hindi!), **KEEP** original audio crisp (`mute_original: false`) and blend chosen background music softly underneath using automatic **FFmpeg sidechain ducking** (`song` gently ducks whenever speakers talk).
+   * **English / Tamil / Telugu / Foreign / Music-Only (`audio_mode: 'mute_music_only'`):** Mute original audio **100%** and overlay a full-clarity beat-drop synced song from `/sdcard/Insta Music/`.
+4. **Temp Plan Memory & Auto-Cleanup:** `meme_analyze_raw_video` locks all visual/audio/asset decisions into a temporary `.json` + `.md` working plan (`analysis_plan_path`). Pass `analysis_plan_path` into `meme_render_reel_pro` so rendering executes in ONE fast shot and **automatically deletes** the temporary `.json`/`.md`/`storyboard.jpg` right after export!
 
 ### Stage 3: Select Authentic Assets from Creator's Mobile Vaults
 Call `meme_recommend_song` (to match `/sdcard/Insta Music/` songs by plot, mood, Hinglish vibe, language & beat-drop twist fit) and `meme_scan_local_assets` (supports multi-word & Hinglish mood queries across all phone vaults):
@@ -52,7 +56,8 @@ Follow EVERY visual rule proven in the creator's CapCut master workflow:
 * **Edge-to-Edge Video (`fit_mode: 'capcut_fullwidth'`):** Centered vertically inside pure black bars (~70% video height, clean top & bottom black bars, full `1080px` horizontal width without skinny side pillars).
 * **Single-Line Bold White Top Caption (`caption_bg: false`):** Short punchy Hinglish caption + **Google Noto Color Emoji** rendered strictly as **ONE single horizontal line** using ONLY **`Inter 24pt Black`** or **`Kabel`** (`caption_font: 'inter_black' | 'kabel'`), positioned tightly hugging directly above the video top edge (`capMarginAboveVid: 12px` at 1080p, `#FFFFFF` directly on black `#000000` — **NO dark grey pill box** and zero awkward floating gap!).
 * **Flush Bottom-Left Cutout PNG (`sticker_align: 'flush_bottom_left'`):** Auto-alpha-trimmed reaction PNG placed **100% flush** against the bottom-left inside edge of the video box (zero floating transparent gap), spanning the full clip.
-* **Muted Original Audio (`mute_original: true`):** Original audio zeroed first by default (set `false` only for dialogue-driven clips).
+* **Smart Audio Policy (`audio_mode`):** Defaults dynamically — `'hindi_dialogue_bgm'` keeps Hindi dialogue crystal clear with sidechain-ducked soft BGM; `'mute_music_only'` zeroes non-Hindi/English/Tamil/Telugu audio 100% and lays full beat-synced music.
+* **Single-Shot Temp Plan Cleanup:** Passing `analysis_plan_path` skips duplicate FFmpeg probing and automatically deletes the temp `.md`/`.json`/storyboard files on completion.
 * **Optional Reaction Cutaway & SFX:** Splice a brief `A1 Memes` reaction `.mp4` right after the punchline (`cutaway_clip_query`) or add `sfx_query` cues.
 * **Mandatory 2025–2026 Instagram SEO Pack Delivered With Final Video:** Always pass `video_summary` (a long, detailed full-video storyline summary from opening scene to twist/reaction) and `hashtags` (strictly **5 main video-related hashtags**, zero generic `#viral`/`#explore`/`#fyp`/`#reels` spam) into `meme_render_reel_pro`. Every export saves to `/sdcard/Download/Memes/Reels/` alongside `_caption.txt` containing:
   1. **Front-Loaded `<=125`-char SEO Hook** (appears before `...more` & in Instagram/Google Search snippets).
@@ -76,10 +81,11 @@ Besides `meme_render_reel_pro`, all static & album tools remain included (using 
 
 ---
 
-## 3. COMPLETE MCP TOOLS REFERENCE (27 TOOLS)
+## 3. COMPLETE MCP TOOLS REFERENCE (28 TOOLS)
 
-* **10-Reels/Day Page Manager & Safety Guard:** `meme_daily_manager` (`status`, `plan_today`, `render_and_schedule_batch`, `configure` — enforces `10/day` quota, `>=75m` burst spacing across 10 staggered IST slots `08:30`–`22:45`, 14-day duplicate block, sensitive content filter, Trial Reel mix `SS_PERFORMANCE`, and same-day song deduplication)
-* **Local Creator Assets & Beat Sync (v2.0):** `meme_scan_local_assets`, `meme_recommend_song`, `meme_analyze_song_drop`, `meme_download_from_stream`, `meme_render_reel_pro`
+* **10-Reels/Day Page Manager & Safety Guard:** `meme_daily_manager` (`status`, `plan_today`, `render_and_schedule_batch`, `configure` — enforces `10/day` quota, `>=75m` burst spacing across 10 staggered IST slots `08:30`–`22:45`, 14-day duplicate block, sensitive content filter, Trial Reel mix `SS_PERFORMANCE`, and same-day song & sticker deduplication)
+* **Single-Pass Video Intelligence & Pro Render:** `meme_analyze_raw_video` (storyboard contact sheet + Hindi vs non-Hindi speech language check + 8-category reel classification + pre-locked song/cutout + auto-cleaned temp `.md`/`.json` brief), `meme_render_reel_pro` (sidechain-ducked Hindi BGM or muted beat-sync + strict emotional/funny/sigma mood fidelity + fast presets)
+* **Local Creator Assets & Beat Sync (v2.0):** `meme_scan_local_assets`, `meme_recommend_song`, `meme_analyze_song_drop`, `meme_download_from_stream`
 * **Trends & Templates:** `meme_fetch_all_trends`, `meme_fetch_india_trends`, `meme_fetch_twitter_trends`, `meme_fetch_templates`, `meme_download_template`
 * **Posts, Carousels & Photo Reels:** `meme_render_yellow_header`, `meme_render_tweet_card`, `meme_render_fake_chat`, `meme_render_three_panel`, `meme_render_carousel`, `meme_render_comparison`, `meme_render_split`, `meme_render_reel`
 * **Growth, Publishing & Zernio v2/v1 Full Suite:** `meme_generate_seo`, `meme_publish_instagram`, `zernio_auth_security`, `zernio_accounts_and_queues` (profiles, accounts, capabilities, health, 24h limits, audio, stories, queues, `setup_daily_10_queue`, `search_hashtag`, `lookup_profile`, collabs, messaging profile, external posts), `zernio_publish_or_schedule` (publish/schedule/validate/update/review/recycle posts with Safety Guard), `zernio_analytics` (`post_metrics`, `account_metrics`, `ig_insights`, `follower_history`, `demographics`, `story_insights`, `share_card`, `inbox_metrics`, `best_time`, `format_breakdown`, `content_decay`, `daily_metrics`, `external_posts`), `zernio_inbox_and_comments`, `zernio_automations_and_webhooks` (comment-to-DM, workflows, `activate_automation`, `pause_automation`, `dry_run_automation`, `export_collected_contacts`, webhooks)
