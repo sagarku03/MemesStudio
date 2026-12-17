@@ -18,7 +18,8 @@ import {
 import { generateInstagramSEO } from './seo_helper.mjs';
 import { analyzeSongBestMoment, computeBeatSyncAlignment, selectDropForTwist } from './lib/beat-sync.mjs';
 import { resolveSongForReel } from './lib/song-selector.mjs';
-import { getRecentlyUsedSongsToday } from './lib/safety-guard.mjs';
+import { resolveStickerForReel } from './lib/sticker-selector.mjs';
+import { getRecentlyUsedSongsToday, getRecentlyUsedStickers, recordRecentStickerUsed } from './lib/safety-guard.mjs';
 import { pickLocalAsset } from './local_assets.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1325,6 +1326,8 @@ export async function renderCapCutStyleReel({
   stickerPath = null,
   stickerQuery = '',
   stickerAlign = 'flush_bottom_left',
+  excludeStickers = [],
+  avoidRecentStickers = true,
   songPath = null,
   songQuery = '',
   songMood = '',
@@ -1456,13 +1459,27 @@ export async function renderCapCutStyleReel({
   const videoX = Math.round((canvasW - scaledW) / 2);
   const videoY = Math.round((canvasH - scaledH) / 2);
 
-  // Resolve background-removed sticker PNG exclusively from /sdcard/A1 Memes/Memes Images
-  let resolvedSticker = stickerPath;
-  if (!resolvedSticker && String(stickerQuery).toLowerCase() !== 'none') {
-    const picked = pickLocalAsset({ category: 'stickers', query: stickerQuery });
-    if (picked) resolvedSticker = picked.path;
-  }
+  // Resolve background-removed sticker PNG exclusively from /sdcard/A1 Memes/Memes Images (mood-matched + non-repeating)
+  const mergedExcludeStickers = [
+    ...(Array.isArray(excludeStickers) ? excludeStickers : []),
+    ...(avoidRecentStickers ? getRecentlyUsedStickers(35) : [])
+  ];
+  const stickerSelection = resolveStickerForReel({
+    stickerPath,
+    stickerQuery,
+    captionText,
+    videoSummary,
+    topic,
+    keywords,
+    emoji,
+    songMood,
+    excludeStickers: mergedExcludeStickers
+  });
+  const resolvedSticker = stickerSelection.stickerPath;
   const hasSticker = Boolean(resolvedSticker && existsSync(resolvedSticker));
+  if (hasSticker && !stickerPath && avoidRecentStickers) {
+    recordRecentStickerUsed(basename(resolvedSticker));
+  }
 
   let stickerCrop = null;
   let stkW = 0;
@@ -1832,6 +1849,12 @@ export async function renderCapCutStyleReel({
     croppedRegion: { x: cropX, y: cropY, w: cropW, h: cropH },
     videoBox: { x: videoX, y: videoY, w: scaledW, h: scaledH },
     stickerUsed: hasSticker ? resolvedSticker : null,
+    stickerSelection: {
+      method: stickerSelection.method,
+      matchedReasons: stickerSelection.matchedReasons,
+      excludedRecentCount: stickerSelection.excludedRecentCount,
+      alternatives: stickerSelection.alternatives
+    },
     stickerAlign,
     songUsed: hasSong ? resolvedSong : null,
     songSelection: {
