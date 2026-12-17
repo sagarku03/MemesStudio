@@ -9,3 +9,10 @@ Carousel_*
 assets/templates_cache.json
 assets/song_drops_cache.json
 assets/templates/
+.env
+.env.*
+*secrets*.json
+*credentials*.json
+*.key
+*.pem
+zernio*.json

@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node ./mcp-server.mjs",
     "setup": "node ./setup.mjs",
+    "save-key": "node ./scripts/save-key.mjs",
     "postinstall": "node ./setup.mjs",
     "autopilot": "node ./scripts/autopilot.mjs",
     "bump": "node ./scripts/bump-version.mjs",

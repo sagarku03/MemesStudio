@@ -134,20 +134,30 @@ console.log(`   • MCP Server Script: ${existsSync(join(REPO_DIR, 'mcp-server.m
 console.log(`   • Trend Hunter: ${existsSync(join(REPO_DIR, 'trend_hunter.mjs')) ? '✅ OK' : '❌ Missing'}`);
 console.log(`   • Template Fetcher: ${existsSync(join(REPO_DIR, 'template_fetcher.mjs')) ? '✅ OK' : '❌ Missing'}`);
 console.log(`   • Local Asset Scanner & Beat Sync: ${existsSync(join(REPO_DIR, 'local_assets.mjs')) && existsSync(join(REPO_DIR, 'lib/beat-sync.mjs')) ? '✅ OK' : '❌ Missing'}`);
-console.log(`   • Stream Downloader & Graph Publisher: ${existsSync(join(REPO_DIR, 'media_downloader.mjs')) && existsSync(join(REPO_DIR, 'ig_publisher.mjs')) ? '✅ OK' : '❌ Missing'}`);
+console.log(`   • Stream Downloader & Publishers: ${existsSync(join(REPO_DIR, 'media_downloader.mjs')) && existsSync(join(REPO_DIR, 'ig_publisher.mjs')) ? '✅ OK' : '❌ Missing'}`);
+console.log(`   • Zernio API & Security Vault: ${existsSync(join(REPO_DIR, 'lib/security.mjs')) && existsSync(join(REPO_DIR, 'lib/zernio-client.mjs')) && existsSync(join(REPO_DIR, 'lib/zernio-service.mjs')) ? '✅ OK' : '❌ Missing'}`);
 console.log(`   • SEO Helper: ${existsSync(join(REPO_DIR, 'seo_helper.mjs')) ? '✅ OK' : '❌ Missing'}`);
 
-// 6. Clean Local Pre-Commit Hook (Versioning handled strictly +0.0.1 per GitHub push via Actions)
-console.log('\n🔄 Step 6: Verifying Sequential GitHub Auto-Version Workflow...');
+// 6. Local Pre-Commit Secret Leak Guard (Versioning handled +0.0.1 per GitHub push via Actions)
+console.log('\n🔄 Step 6: Configuring Secret-Leak Pre-Commit Guard...');
 const gitHookDir = join(REPO_DIR, '.git/hooks');
 if (existsSync(gitHookDir)) {
   const preCommitScript = `#!/usr/bin/env bash
-# Sequential +0.0.1 patch versioning is handled once per GitHub push via GitHub Actions
+# Sequential +0.0.1 patch versioning is handled once per GitHub push via GitHub Actions.
+# Secret-leak guard: blocks accidental commits containing API keys or secret files.
+if git diff --cached --name-only | grep -qiE '(^|/)(\\.env|.*secret.*\\.json|.*credentials.*\\.json|zernio.*\\.json|.*\\.(key|pem))$'; then
+  echo "❌ BLOCKED: Secret/credential file staged for commit!"
+  exit 1
+fi
+if git diff --cached -U0 | grep -E '^\\+' | grep -qE '(Bearer [A-Za-z0-9._\\-+/=]{16,}|whsec_[A-Za-z0-9+/=_-]{12,}|EAAG[A-Za-z0-9]{16,}|(zn|sk|live)_[A-Za-z0-9._\\-]{16,})'; then
+  echo "❌ BLOCKED: Potential API key/token detected in staged diff!"
+  exit 1
+fi
 exit 0
 `;
   try {
     writeFileSync(join(gitHookDir, 'pre-commit'), preCommitScript, { mode: 0o755 });
-    console.log('   ✅ Local hook cleaned — GitHub push increments +0.0.1 sequentially!');
+    console.log('   ✅ Pre-commit secret-leak guard installed!');
   } catch (_) {}
 }
 

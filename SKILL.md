@@ -76,9 +76,11 @@ Besides `meme_render_reel_pro`, all static & album tools remain included (using 
 
 ---
 
-## 3. COMPLETE MCP TOOLS REFERENCE (20 TOOLS)
+## 3. COMPLETE MCP TOOLS REFERENCE (26 TOOLS)
 
 * **Local Creator Assets & Beat Sync (v2.0):** `meme_scan_local_assets`, `meme_recommend_song`, `meme_analyze_song_drop`, `meme_download_from_stream`, `meme_render_reel_pro`
 * **Trends & Templates:** `meme_fetch_all_trends`, `meme_fetch_india_trends`, `meme_fetch_twitter_trends`, `meme_fetch_templates`, `meme_download_template`
 * **Posts, Carousels & Photo Reels:** `meme_render_yellow_header`, `meme_render_tweet_card`, `meme_render_fake_chat`, `meme_render_three_panel`, `meme_render_carousel`, `meme_render_comparison`, `meme_render_split`, `meme_render_reel`
-* **Growth & Publishing:** `meme_generate_seo`, `meme_publish_instagram`
+* **Growth, Publishing & Zernio v2 Suite:** `meme_generate_seo`, `meme_publish_instagram`, `zernio_auth_security`, `zernio_accounts_and_queues`, `zernio_publish_or_schedule`, `zernio_analytics`, `zernio_inbox_and_comments`, `zernio_automations_and_webhooks`
+
+> **Security & Auto-Upload Law (All Chats):** `ZERNIO_API_KEY` aur Instagram default IDs phone ke encrypted vault (`~/.config/memes-studio/secrets.enc.json`, AES-256-GCM + `0600` perms, outside Git repo) me saved rehte hain. Kisi bhi new chat me jab user Instagram par post/upload/schedule/analytics maange, directly `zernio_auth_security` (`status`), `meme_publish_instagram`, ya `zernio_publish_or_schedule` call karein — yeh automatically mobile vault se encrypted key read kar leta hai (dobara key nahi maangni, aur plaintext secret kabhi log/commit/output nahi karna).

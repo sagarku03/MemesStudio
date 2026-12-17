@@ -30,6 +30,38 @@ import { recommendSongsForVideo } from './lib/song-selector.mjs';
 import { downloadFromStream } from './media_downloader.mjs';
 import { generateInstagramSEO } from './seo_helper.mjs';
 import { publishToInstagram } from './ig_publisher.mjs';
+import {
+  clearSecureCredentials,
+  getCredentialSecurityStatus,
+  redactSecrets,
+  saveSecureCredentials,
+  verifyZernioWebhookSignature
+} from './lib/security.mjs';
+import {
+  createProfile,
+  createQueue,
+  deleteOrUnpublishPost,
+  getAccountCapabilities,
+  getAccountHealth,
+  getNextQueueSlot,
+  getPost,
+  getPostPoll,
+  getPublishingLimits,
+  getZernioAnalytics,
+  handleZernioAutomationsAndWebhooks,
+  handleZernioInbox,
+  listAccounts,
+  listInstagramStories,
+  listPosts,
+  listProfiles,
+  listQueues,
+  prepareMedia,
+  publishOrSchedulePost,
+  retryPost,
+  searchInstagramAudio,
+  updatePostCommentSettings,
+  validateMediaUrl
+} from './lib/zernio-service.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const STUDIO_DIR = dirname(__filename);
@@ -298,18 +330,240 @@ const TOOLS = [
   },
   {
     name: 'meme_publish_instagram',
-    description: 'Publish an IMAGE, CAROUSEL (2-10 HTTPS URLs), or REELS post directly via Official Meta Instagram Graph API v21.0 (requires IG_USER_ID, IG_ACCESS_TOKEN, and public HTTPS media URLs).',
+    description: 'Publish or schedule an Instagram IMAGE, CAROUSEL, STORY, or REELS post using Zernio API v2 (direct local /sdcard/.mp4 upload via presign) or Official Meta Graph API v21.0.',
     inputSchema: {
       type: 'object',
       properties: {
-        media_type: { type: 'string', enum: ['IMAGE', 'CAROUSEL', 'REELS'], default: 'IMAGE' },
-        media_url: { type: 'string', description: 'Public HTTPS URL for IMAGE or REELS' },
-        carousel_urls: { type: 'array', items: { type: 'string' }, description: '2-10 public HTTPS URLs for CAROUSEL' },
+        provider: { type: 'string', enum: ['auto', 'zernio', 'graph_api'], default: 'auto' },
+        media_type: { type: 'string', enum: ['IMAGE', 'CAROUSEL', 'REELS', 'STORY'], default: 'REELS' },
+        media_path: { type: 'string', description: 'Local MP4/PNG/JPG path (uploaded securely via Zernio presign)' },
+        carousel_paths: { type: 'array', items: { type: 'string' }, description: '2-20 local media paths for Carousel' },
+        media_url: { type: 'string', description: 'Public HTTPS URL for IMAGE, STORY, or REELS' },
+        carousel_urls: { type: 'array', items: { type: 'string' }, description: '2-20 public HTTPS URLs for CAROUSEL' },
+        cover_path: { type: 'string', description: 'Optional local 1080x1920 Reel cover image path' },
         caption: { type: 'string' },
         alt_text: { type: 'string' },
-        share_to_feed: { type: 'boolean', default: true }
+        first_comment: { type: 'string', description: 'Optional auto first comment posted right after publishing' },
+        share_to_feed: { type: 'boolean', default: true },
+        scheduled_for: { type: 'string', description: 'Optional ISO 8601 schedule time (e.g. "2026-12-20T19:00:00")' },
+        timezone: { type: 'string', default: 'Asia/Kolkata' },
+        trial_graduation: { type: 'string', enum: ['MANUAL', 'SS_PERFORMANCE'], description: 'Publish as Instagram Trial Reel (non-followers first)' },
+        collaborators: { type: 'array', items: { type: 'string' }, description: 'Up to 3 public Business/Creator Instagram usernames' },
+        audio_name: { type: 'string', description: 'Custom name for Reel original audio' },
+        mute_audio: { type: 'boolean' },
+        is_ai_generated: { type: 'boolean' },
+        account_id: { type: 'string', description: 'Optional Zernio accountId (uses vault default if omitted)' },
+        profile_id: { type: 'string', description: 'Optional Zernio profileId (uses vault default if omitted)' }
       },
       required: ['media_type']
+    }
+  },
+  {
+    name: 'zernio_auth_security',
+    description: 'Securely store, check, or clear Zernio API key, default account/profile IDs, webhook secret, and Meta credentials in an AES-256-GCM encrypted vault outside git (0600 permissions). Never returns plaintext secrets.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['status', 'save', 'clear'], default: 'status' },
+        zernio_api_key: { type: 'string', description: 'Zernio API key (prefer ZERNIO_API_KEY env; saved encrypted at 0600 if provided)' },
+        default_account_id: { type: 'string', description: 'Default Zernio Instagram accountId' },
+        default_profile_id: { type: 'string', description: 'Default Zernio profileId' },
+        webhook_secret: { type: 'string', description: 'Optional webhook signing secret (whsec_...)' },
+        ig_user_id: { type: 'string', description: 'Optional Meta IG User ID for Graph API fallback' },
+        ig_access_token: { type: 'string', description: 'Optional Meta Graph API access token (stored encrypted)' }
+      }
+    }
+  },
+  {
+    name: 'zernio_accounts_and_queues',
+    description: 'Manage Zernio profiles, connected Instagram/social accounts, capabilities, health checks, live 24h IG publishing limits, Instagram catalog audio search, active Stories, and weekly posting Queue schedules.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: [
+            'list_profiles', 'create_profile', 'list_accounts', 'account_capabilities',
+            'account_health', 'publishing_limits', 'search_audio', 'list_stories',
+            'list_queues', 'create_queue', 'next_queue_slot'
+          ],
+          default: 'list_accounts'
+        },
+        account_id: { type: 'string' },
+        profile_id: { type: 'string' },
+        queue_id: { type: 'string' },
+        platform: { type: 'string' },
+        status: { type: 'string' },
+        name: { type: 'string', description: 'Profile or queue name' },
+        description: { type: 'string' },
+        timezone: { type: 'string', default: 'Asia/Kolkata' },
+        slots: {
+          type: 'array',
+          description: 'Queue weekly slots: [{ dayOfWeek: 0..6, time: "HH:MM" }]',
+          items: { type: 'object', properties: { dayOfWeek: { type: 'number' }, time: { type: 'string' } } }
+        },
+        query: { type: 'string', description: 'Audio search keyword for Instagram music catalog' },
+        audio_type: { type: 'string', enum: ['music', 'original'], default: 'music' },
+        live_check: { type: 'boolean', default: false },
+        limit: { type: 'number', default: 50 },
+        cursor: { type: 'string' }
+      }
+    }
+  },
+  {
+    name: 'zernio_publish_or_schedule',
+    description: 'Full Zernio API v2 publisher: auto-upload local MP4/PNG/JPG via presign, publish or schedule Reels/Trial Reels/Stories/Carousels/Feed Posts (and cross-post to YouTube/X/Facebook/TikTok/Threads), manage queues, polls, comments toggle, retries, and media preparation.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: [
+            'publish_or_schedule', 'validate_post', 'list_posts', 'get_post',
+            'get_poll', 'toggle_comments', 'retry_post', 'unpublish_or_delete',
+            'prepare_media', 'validate_media'
+          ],
+          default: 'publish_or_schedule'
+        },
+        account_id: { type: 'string' },
+        profile_id: { type: 'string' },
+        post_id: { type: 'string' },
+        platform: { type: 'string', default: 'instagram' },
+        additional_platforms: { type: 'array', items: { type: 'object' }, description: 'Extra cross-post targets: [{ platform, accountId, customContent?, customMedia?, platformOptions? }]' },
+        content: { type: 'string', description: 'Post caption / text' },
+        title: { type: 'string' },
+        hashtags: { type: 'array', items: { type: 'string' } },
+        media_path: { type: 'string', description: 'Local MP4/MOV/PNG/JPG file path' },
+        media_paths: { type: 'array', items: { type: 'string' }, description: 'Multiple local files for Carousel' },
+        media_url: { type: 'string' },
+        media_urls: { type: 'array', items: { type: 'string' } },
+        cover_path: { type: 'string', description: 'Local 1080x1920 Reel cover image path' },
+        cover_url: { type: 'string' },
+        alt_text: { type: 'string' },
+        subtitles: { type: 'array', items: { type: 'object' }, description: '[{ url, language }]' },
+        publish_now: { type: 'boolean', default: false },
+        scheduled_for: { type: 'string', description: 'ISO 8601 timestamp' },
+        timezone: { type: 'string', default: 'Asia/Kolkata' },
+        queued_from_profile: { type: 'string' },
+        queue_id: { type: 'string' },
+        is_draft: { type: 'boolean', default: false },
+        requires_approval: { type: 'boolean', default: false },
+        comments_enabled: { type: 'boolean', default: true },
+        instagram_options: { type: 'object', description: 'Full Instagram platformOptions (contentType, shareToFeed, collaborators, userTags, trialParams/trialGraduation, thumbOffset, audioName, audioConfiguration, muteAudio, isAiGenerated, isPaidPartnership, brandedContentSponsors, locationId, firstComment, poll)' },
+        status: { type: 'string' },
+        limit: { type: 'number', default: 25 },
+        cursor: { type: 'string' }
+      }
+    }
+  },
+  {
+    name: 'zernio_analytics',
+    description: 'Read Zernio v2/v1 analytics: post metrics (views, reach, likes, comments, shares, saves), daily follower history (gained/lost), audience demographics, live Instagram account insights, Story insights, share card KPIs, and inbox response metrics.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['post_metrics', 'account_metrics', 'ig_insights', 'follower_history', 'demographics', 'story_insights', 'share_card', 'inbox_metrics'],
+          default: 'post_metrics'
+        },
+        account_id: { type: 'string' },
+        profile_id: { type: 'string' },
+        platform: { type: 'string', default: 'instagram' },
+        post_id: { type: 'string' },
+        story_id: { type: 'string' },
+        from_date: { type: 'string' },
+        to_date: { type: 'string' },
+        period: { type: 'string', default: '30d' },
+        granularity: { type: 'string', default: 'day' },
+        breakdown: { type: 'string', description: 'e.g. age, city, country, gender' }
+      }
+    }
+  },
+  {
+    name: 'zernio_inbox_and_comments',
+    description: 'Manage Zernio Unified Inbox for Instagram & social channels: list/reply/hide/like comments, send 7-day private replies, list DM conversations, read messages, send DMs (text, multi-image, buttons, quick replies, heart sticker, shared post, HUMAN_AGENT tag), and handover thread control.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: [
+            'list_comments', 'create_comment', 'reply_comment', 'private_reply', 'moderate_comment',
+            'list_conversations', 'get_messages', 'send_dm', 'mark_read', 'thread_control'
+          ],
+          required: true
+        },
+        account_id: { type: 'string' },
+        profile_id: { type: 'string' },
+        platform: { type: 'string', default: 'instagram' },
+        post_id: { type: 'string' },
+        comment_id: { type: 'string' },
+        conversation_id: { type: 'string' },
+        message: { type: 'string' },
+        media_urls: { type: 'array', items: { type: 'string' } },
+        attachment_url: { type: 'string' },
+        buttons: { type: 'array', items: { type: 'object' } },
+        quick_replies: { type: 'array', items: { type: 'object' } },
+        sticker: { type: 'string', description: 'e.g. like_heart' },
+        shared_media_id: { type: 'string' },
+        message_tag: { type: 'string', description: 'e.g. HUMAN_AGENT (7-day window)' },
+        to: { type: 'string' },
+        to_username: { type: 'string' },
+        hidden: { type: 'boolean' },
+        liked: { type: 'boolean' },
+        thread_action: { type: 'string', enum: ['pass', 'take', 'release', 'request'] },
+        target_app_id: { type: 'string' },
+        limit: { type: 'number', default: 25 },
+        cursor: { type: 'string' }
+      },
+      required: ['action']
+    }
+  },
+  {
+    name: 'zernio_automations_and_webhooks',
+    description: 'Create and manage ManyChat-style Comment-to-DM / Story-Reply / Story-Mention automations (with anti-spam cooldowns & follow-gate verification), multi-step Workflows, and Standard Webhooks v2 (auto-securing signing secrets in encrypted vault).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: [
+            'list_comment_automations', 'create_comment_automation', 'toggle_comment_automation',
+            'list_workflows', 'create_workflow', 'activate_workflow',
+            'list_webhooks', 'create_webhook', 'test_webhook', 'verify_webhook_signature'
+          ],
+          required: true
+        },
+        account_id: { type: 'string' },
+        profile_id: { type: 'string' },
+        automation_id: { type: 'string' },
+        workflow_id: { type: 'string' },
+        webhook_id: { type: 'string' },
+        name: { type: 'string' },
+        trigger: { type: 'string', enum: ['comment', 'live_comment', 'story_reply', 'story_mention'], default: 'comment' },
+        platform_post_id: { type: 'string' },
+        keywords: { type: 'array', items: { type: 'string' } },
+        match_mode: { type: 'string', enum: ['word', 'contains', 'exact'], default: 'word' },
+        dm_message: { type: 'string' },
+        comment_reply: { type: 'string' },
+        public_reply_policy: { type: 'string', enum: ['after_dm', 'always'], default: 'after_dm' },
+        buttons: { type: 'array', items: { type: 'object' } },
+        like_comment: { type: 'boolean', default: false },
+        hide_comment: { type: 'boolean', default: false },
+        repeat_policy: { type: 'object', description: 'e.g. { mode: "once" } or { mode: "every_comment", cooldownHours: 24 }' },
+        dedupe_same_text_hours: { type: 'number', default: 24 },
+        follow_gate: { type: 'object', description: 'Optional Instagram follow-gate verify config' },
+        also_match_in_dms: { type: 'boolean', default: false },
+        is_active: { type: 'boolean', default: true },
+        nodes: { type: 'array', items: { type: 'object' } },
+        edges: { type: 'array', items: { type: 'object' } },
+        webhook_url: { type: 'string' },
+        webhook_events: { type: 'array', items: { type: 'string' } },
+        headers: { type: 'object' },
+        raw_body: { type: 'string' }
+      },
+      required: ['action']
     }
   },
   {
@@ -604,13 +858,180 @@ async function handleMcpRequest(req) {
           }
           case 'meme_publish_instagram': {
             res = await publishToInstagram({
-              mediaType: args.media_type || 'IMAGE',
-              mediaUrl: args.media_url,
+              provider: args.provider || 'auto',
+              mediaType: args.media_type || 'REELS',
+              mediaPath: args.media_path || null,
+              carouselPaths: args.carousel_paths || [],
+              mediaUrl: args.media_url || null,
               carouselUrls: args.carousel_urls || [],
+              coverPath: args.cover_path || null,
               caption: args.caption || '',
               altText: args.alt_text || '',
-              shareToFeed: args.share_to_feed !== false
+              firstComment: args.first_comment || '',
+              shareToFeed: args.share_to_feed !== false,
+              scheduledFor: args.scheduled_for || null,
+              timezone: args.timezone || 'Asia/Kolkata',
+              trialGraduation: args.trial_graduation || null,
+              collaborators: args.collaborators || [],
+              audioName: args.audio_name || '',
+              muteAudio: args.mute_audio,
+              isAiGenerated: args.is_ai_generated,
+              accountId: args.account_id || null,
+              profileId: args.profile_id || null
             });
+            break;
+          }
+          case 'zernio_auth_security': {
+            const act = args.action || 'status';
+            if (act === 'save') {
+              res = saveSecureCredentials({
+                zernioApiKey: args.zernio_api_key,
+                zernioDefaultAccountId: args.default_account_id,
+                zernioDefaultProfileId: args.default_profile_id,
+                zernioWebhookSecret: args.webhook_secret,
+                igUserId: args.ig_user_id,
+                igAccessToken: args.ig_access_token
+              });
+            } else if (act === 'clear') {
+              res = clearSecureCredentials();
+            } else {
+              res = getCredentialSecurityStatus({ repoDir: STUDIO_DIR });
+            }
+            break;
+          }
+          case 'zernio_accounts_and_queues': {
+            const act = args.action || 'list_accounts';
+            if (act === 'list_profiles') res = await listProfiles();
+            else if (act === 'create_profile') res = await createProfile({ name: args.name, description: args.description });
+            else if (act === 'list_accounts') res = await listAccounts({ platform: args.platform, profileId: args.profile_id, status: args.status, limit: args.limit, cursor: args.cursor });
+            else if (act === 'account_capabilities') res = await getAccountCapabilities({ accountId: args.account_id });
+            else if (act === 'account_health') res = await getAccountHealth({ accountId: args.account_id, liveCheck: args.live_check === true });
+            else if (act === 'publishing_limits') res = await getPublishingLimits({ accountId: args.account_id });
+            else if (act === 'search_audio') res = await searchInstagramAudio({ accountId: args.account_id, query: args.query, audioType: args.audio_type });
+            else if (act === 'list_stories') res = await listInstagramStories({ accountId: args.account_id });
+            else if (act === 'list_queues') res = await listQueues({ profileId: args.profile_id });
+            else if (act === 'create_queue') res = await createQueue({ profileId: args.profile_id, name: args.name, timezone: args.timezone, slots: args.slots });
+            else if (act === 'next_queue_slot') res = await getNextQueueSlot({ profileId: args.profile_id, queueId: args.queue_id });
+            else throw new Error(`Unknown action for zernio_accounts_and_queues: ${act}`);
+            break;
+          }
+          case 'zernio_publish_or_schedule': {
+            const act = args.action || 'publish_or_schedule';
+            if (act === 'publish_or_schedule' || act === 'validate_post') {
+              res = await publishOrSchedulePost({
+                accountId: args.account_id,
+                profileId: args.profile_id,
+                platform: args.platform || 'instagram',
+                additionalPlatforms: args.additional_platforms || [],
+                content: args.content || '',
+                title: args.title || '',
+                hashtags: args.hashtags || [],
+                mediaPath: args.media_path || null,
+                mediaPaths: args.media_paths || [],
+                mediaUrl: args.media_url || null,
+                mediaUrls: args.media_urls || [],
+                coverPath: args.cover_path || null,
+                coverUrl: args.cover_url || null,
+                altText: args.alt_text || '',
+                subtitles: args.subtitles || [],
+                publishNow: Boolean(args.publish_now),
+                scheduledFor: args.scheduled_for || null,
+                timezone: args.timezone || 'Asia/Kolkata',
+                queuedFromProfile: args.queued_from_profile || null,
+                queueId: args.queue_id || null,
+                isDraft: Boolean(args.is_draft),
+                requiresApproval: Boolean(args.requires_approval),
+                validateOnly: act === 'validate_post',
+                instagramOptions: args.instagram_options || {}
+              });
+            } else if (act === 'list_posts') res = await listPosts({ accountId: args.account_id, profileId: args.profile_id, status: args.status, platform: args.platform, limit: args.limit, cursor: args.cursor });
+            else if (act === 'get_post') res = await getPost({ postId: args.post_id });
+            else if (act === 'get_poll') res = await getPostPoll({ postId: args.post_id });
+            else if (act === 'toggle_comments') res = await updatePostCommentSettings({ postId: args.post_id, enabled: args.comments_enabled !== false });
+            else if (act === 'retry_post') res = await retryPost({ postId: args.post_id });
+            else if (act === 'unpublish_or_delete') res = await deleteOrUnpublishPost({ postId: args.post_id, platform: args.platform });
+            else if (act === 'prepare_media') res = await prepareMedia({ url: args.media_url, target: args.platform || 'instagram' });
+            else if (act === 'validate_media') res = await validateMediaUrl({ url: args.media_url });
+            else throw new Error(`Unknown action for zernio_publish_or_schedule: ${act}`);
+            break;
+          }
+          case 'zernio_analytics': {
+            res = await getZernioAnalytics({
+              action: args.action || 'post_metrics',
+              accountId: args.account_id || '',
+              profileId: args.profile_id || '',
+              platform: args.platform || 'instagram',
+              postId: args.post_id || '',
+              storyId: args.story_id || '',
+              fromDate: args.from_date || '',
+              toDate: args.to_date || '',
+              period: args.period || '30d',
+              granularity: args.granularity || 'day',
+              breakdown: args.breakdown || ''
+            });
+            break;
+          }
+          case 'zernio_inbox_and_comments': {
+            res = await handleZernioInbox({
+              action: args.action,
+              accountId: args.account_id || '',
+              profileId: args.profile_id || '',
+              platform: args.platform || 'instagram',
+              postId: args.post_id || '',
+              commentId: args.comment_id || '',
+              conversationId: args.conversation_id || '',
+              message: args.message || '',
+              mediaUrls: args.media_urls || [],
+              attachmentUrl: args.attachment_url || '',
+              buttons: args.buttons || [],
+              quickReplies: args.quick_replies || [],
+              sticker: args.sticker || '',
+              sharedMediaId: args.shared_media_id || '',
+              messageTag: args.message_tag || '',
+              to: args.to || '',
+              toUsername: args.to_username || '',
+              hidden: args.hidden,
+              liked: args.liked,
+              threadAction: args.thread_action || '',
+              targetAppId: args.target_app_id || '',
+              limit: args.limit || 25,
+              cursor: args.cursor || ''
+            });
+            break;
+          }
+          case 'zernio_automations_and_webhooks': {
+            if (args.action === 'verify_webhook_signature') {
+              res = verifyZernioWebhookSignature({ headers: args.headers || {}, rawBody: args.raw_body || '' });
+            } else {
+              res = await handleZernioAutomationsAndWebhooks({
+                action: args.action,
+                accountId: args.account_id || '',
+                profileId: args.profile_id || '',
+                automationId: args.automation_id || '',
+                workflowId: args.workflow_id || '',
+                webhookId: args.webhook_id || '',
+                name: args.name || '',
+                trigger: args.trigger || 'comment',
+                platformPostId: args.platform_post_id || '',
+                keywords: args.keywords || [],
+                matchMode: args.match_mode || 'word',
+                dmMessage: args.dm_message || '',
+                commentReply: args.comment_reply || '',
+                publicReplyPolicy: args.public_reply_policy || 'after_dm',
+                buttons: args.buttons || [],
+                likeComment: Boolean(args.like_comment),
+                hideComment: Boolean(args.hide_comment),
+                repeatPolicy: args.repeat_policy || { mode: 'once' },
+                dedupeSameTextHours: args.dedupe_same_text_hours ?? 24,
+                followGate: args.follow_gate || null,
+                alsoMatchInDms: Boolean(args.also_match_in_dms),
+                isActive: args.is_active !== false,
+                nodes: args.nodes || [],
+                edges: args.edges || [],
+                webhookUrl: args.webhook_url || '',
+                webhookEvents: args.webhook_events
+              });
+            }
             break;
           }
           case 'meme_scan_local_assets': {
@@ -700,12 +1121,12 @@ async function handleMcpRequest(req) {
         }
 
         return respond({
-          content: [{ type: 'text', text: JSON.stringify(res, null, 2) }]
+          content: [{ type: 'text', text: JSON.stringify(redactSecrets(res), null, 2) }]
         });
       } catch (err) {
         return respond({
           isError: true,
-          content: [{ type: 'text', text: `Error: ${err.message}` }]
+          content: [{ type: 'text', text: `Error: ${redactSecrets(err.message || String(err))}` }]
         });
       }
     }
@@ -736,6 +1157,6 @@ for await (const line of rl) {
     .then(value => {
       if (value) process.stdout.write(JSON.stringify(value) + '\n');
     }, error => {
-      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: request.id ?? null, error: { code: -32603, message: error.message } }) + '\n');
+      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: request.id ?? null, error: { code: -32603, message: redactSecrets(error.message || String(error)) } }) + '\n');
     });
 }

@@ -51,7 +51,7 @@ flowchart TD
 
 ---
 
-## 🛠️ Complete MCP Tools Reference (20 Tools)
+## 🛠️ Complete MCP Tools Reference (26 Tools)
 
 | Category | Tool Name | Purpose |
 | :--- | :--- | :--- |
@@ -64,7 +64,8 @@ flowchart TD
 | **Templates** | `meme_fetch_templates`, `meme_download_template` | Free Memegen.link & Imgflip template library |
 | **Posts & Albums** | `meme_render_yellow_header`, `meme_render_tweet_card`, `meme_render_fake_chat`, `meme_render_three_panel`, `meme_render_comparison`, `meme_render_split`, `meme_render_carousel` | 1080×1350 4:5 Instagram posts & multi-slide carousels |
 | **Photo Reel** | `meme_render_reel` | 1080×1920 Ken Burns `zoompan` photo-to-reel |
-| **Growth & API** | `meme_generate_seo`, `meme_publish_instagram` | 2025–2026 long detailed video-summary SEO Pack (<=125-char hook + strictly 5 video hashtags + Alt Text) + Meta Graph API publisher |
+| **Growth & Direct Publish** | `meme_generate_seo`, `meme_publish_instagram` | 2025–2026 long detailed video-summary SEO Pack + Zernio v2 / Meta Graph API publishing |
+| **Zernio v2 Full Suite** | `zernio_auth_security`, `zernio_accounts_and_queues`, `zernio_publish_or_schedule`, `zernio_analytics`, `zernio_inbox_and_comments`, `zernio_automations_and_webhooks` | Encrypted AES-256-GCM credential vault (`0600`), local presign upload, Reels/Trial Reels/Stories/Carousels, Queue scheduling, Comment-to-DM & Workflows, Analytics, Inbox & Webhooks |
 
 ---
 
