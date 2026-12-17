@@ -149,7 +149,7 @@ if git diff --cached --name-only | grep -qiE '(^|/)(\\.env|.*secret.*\\.json|.*c
   echo "❌ BLOCKED: Secret/credential file staged for commit!"
   exit 1
 fi
-if git diff --cached -U0 | grep -E '^\\+' | grep -qE '(Bearer [A-Za-z0-9._\\-+/=]{16,}|whsec_[A-Za-z0-9+/=_-]{12,}|EAAG[A-Za-z0-9]{16,}|(zn|sk|live)_[A-Za-z0-9._\\-]{16,})'; then
+if git diff --cached -U0 | grep -E '^\\+' | grep -qE '(Bearer [-A-Za-z0-9._+/=]{16,}|whsec_[-A-Za-z0-9+/=_]{12,}|EAAG[A-Za-z0-9]{16,}|(zn|sk|live)_[-A-Za-z0-9._]{16,})'; then
   echo "❌ BLOCKED: Potential API key/token detected in staged diff!"
   exit 1
 fi
