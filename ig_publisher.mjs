@@ -79,6 +79,9 @@ export async function publishToInstagram({
   audioName = '',
   muteAudio = undefined,
   isAiGenerated = undefined,
+  autoSpaceSchedule = true,
+  bypassSafetyGuard = false,
+  songName = null,
   igUserId = null,
   accessToken = null
 }) {
@@ -125,6 +128,9 @@ export async function publishToInstagram({
       publishNow: !scheduledFor,
       scheduledFor,
       timezone,
+      autoSpaceSchedule: Boolean(autoSpaceSchedule),
+      bypassSafetyGuard: Boolean(bypassSafetyGuard),
+      songName,
       instagramOptions: igOpts
     });
   }

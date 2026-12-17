@@ -355,7 +355,7 @@ const TOOLS = [
   },
   {
     name: 'meme_publish_instagram',
-    description: 'Publish or schedule an Instagram IMAGE, CAROUSEL, STORY, or REELS post using Zernio API v2 (direct local /sdcard/.mp4 upload via presign) or Official Meta Graph API v21.0.',
+    description: '1-shot Instagram publisher/scheduler for REELS, IMAGE, CAROUSEL, or STORY via Zernio API v2 (auto-uploads /sdcard MP4/PNG/JPG with presign URL cache + Safety Guard auto_space_schedule=true) or Meta Graph API v21.0.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -377,6 +377,8 @@ const TOOLS = [
         audio_name: { type: 'string', description: 'Custom name for Reel original audio' },
         mute_audio: { type: 'boolean' },
         is_ai_generated: { type: 'boolean' },
+        auto_space_schedule: { type: 'boolean', default: true, description: 'Auto-shift to next safe IST slot when Safety Guard 75m gap triggers (prevents upload failures)' },
+        song_name: { type: 'string', description: 'Song filename for same-day song diversity ledger' },
         account_id: { type: 'string', description: 'Optional Zernio accountId (uses vault default if omitted)' },
         profile_id: { type: 'string', description: 'Optional Zernio profileId (uses vault default if omitted)' }
       },
@@ -498,7 +500,7 @@ const TOOLS = [
         decision: { type: 'string', enum: ['approve', 'reject'], default: 'approve' },
         note: { type: 'string' },
         comments_enabled: { type: 'boolean', default: true },
-        instagram_options: { type: 'object', description: 'Full Instagram platformOptions (contentType, shareToFeed, collaborators, userTags, trialParams/trialGraduation, thumbOffset, audioName, audioConfiguration, muteAudio, isAiGenerated, isPaidPartnership, brandedContentSponsors, locationId, firstComment, poll)' },
+        instagram_options: { type: 'object', description: 'Instagram platformOptions: contentType ONLY accepts "story" (omit for Reels/Feed — "reel" is auto-stripped before upload), shareToFeed, collaborators, userTags, trialParams/trialGraduation, thumbOffset, audioName, audioConfiguration, muteAudio, isAiGenerated, isPaidPartnership, brandedContentSponsors, locationId, firstComment, poll' },
         status: { type: 'string' },
         limit: { type: 'number', default: 25 },
         cursor: { type: 'string' }
@@ -1019,6 +1021,8 @@ async function handleMcpRequest(req) {
               audioName: args.audio_name || '',
               muteAudio: args.mute_audio,
               isAiGenerated: args.is_ai_generated,
+              autoSpaceSchedule: args.auto_space_schedule !== false,
+              songName: args.song_name || null,
               accountId: args.account_id || null,
               profileId: args.profile_id || null
             });
