@@ -43,6 +43,7 @@ import {
   deleteOrUnpublishPost,
   getAccountCapabilities,
   getAccountHealth,
+  getMessagingProfile,
   getNextQueueSlot,
   getPost,
   getPostPoll,
@@ -50,18 +51,35 @@ import {
   getZernioAnalytics,
   handleZernioAutomationsAndWebhooks,
   handleZernioInbox,
+  listAccountExternalPosts,
   listAccounts,
+  listCollaborationInvites,
   listInstagramStories,
   listPosts,
   listProfiles,
   listQueues,
+  lookupProfile,
   prepareMedia,
   publishOrSchedulePost,
+  respondCollaborationInvite,
   retryPost,
+  reviewPost,
   searchInstagramAudio,
+  searchInstagramHashtag,
+  setupDaily10Queue,
+  stopPostRecycling,
+  updateMessagingProfile,
+  updatePost,
   updatePostCommentSettings,
+  updatePostRecycling,
   validateMediaUrl
 } from './lib/zernio-service.mjs';
+import {
+  configureDailyManager,
+  getDailyDashboard,
+  planDailyTenReels,
+  runDailyBatch
+} from './lib/daily-manager.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const STUDIO_DIR = dirname(__filename);
@@ -376,7 +394,7 @@ const TOOLS = [
   },
   {
     name: 'zernio_accounts_and_queues',
-    description: 'Manage Zernio profiles, connected Instagram/social accounts, capabilities, health checks, live 24h IG publishing limits, Instagram catalog audio search, active Stories, and weekly posting Queue schedules.',
+    description: 'Manage Zernio profiles, connected Instagram/social accounts, capabilities, health checks, 10/day staggered IST Queue setup, hashtag/profile research, collaboration invites, messaging profile ice-breakers/menu, Instagram catalog audio search, and active Stories.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -385,7 +403,9 @@ const TOOLS = [
           enum: [
             'list_profiles', 'create_profile', 'list_accounts', 'account_capabilities',
             'account_health', 'publishing_limits', 'search_audio', 'list_stories',
-            'list_queues', 'create_queue', 'next_queue_slot'
+            'list_queues', 'create_queue', 'next_queue_slot', 'setup_daily_10_queue',
+            'search_hashtag', 'lookup_profile', 'list_collabs', 'respond_collab',
+            'get_messaging_profile', 'update_messaging_profile', 'external_posts'
           ],
           default: 'list_accounts'
         },
@@ -402,8 +422,20 @@ const TOOLS = [
           description: 'Queue weekly slots: [{ dayOfWeek: 0..6, time: "HH:MM" }]',
           items: { type: 'object', properties: { dayOfWeek: { type: 'number' }, time: { type: 'string' } } }
         },
+        slot_times: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional 10 custom HH:MM IST slot times for setup_daily_10_queue'
+        },
         query: { type: 'string', description: 'Audio search keyword for Instagram music catalog' },
         audio_type: { type: 'string', enum: ['music', 'original'], default: 'music' },
+        hashtag: { type: 'string', description: 'Hashtag for search_hashtag (without #)' },
+        username: { type: 'string', description: 'Instagram username for lookup_profile' },
+        url: { type: 'string', description: 'Profile URL for lookup_profile' },
+        media_id: { type: 'string', description: 'Media ID for respond_collab' },
+        accept: { type: 'boolean', default: true },
+        ice_breakers: { type: 'array', items: { type: 'object' } },
+        persistent_menu: { type: 'array', items: { type: 'object' } },
         live_check: { type: 'boolean', default: false },
         limit: { type: 'number', default: 50 },
         cursor: { type: 'string' }
@@ -412,14 +444,15 @@ const TOOLS = [
   },
   {
     name: 'zernio_publish_or_schedule',
-    description: 'Full Zernio API v2 publisher: auto-upload local MP4/PNG/JPG via presign, publish or schedule Reels/Trial Reels/Stories/Carousels/Feed Posts (and cross-post to YouTube/X/Facebook/TikTok/Threads), manage queues, polls, comments toggle, retries, and media preparation.',
+    description: 'Safety-guarded Zernio API v2 publisher: auto-upload local MP4/PNG/JPG via presign, enforce 10/day quota, burst spacing (>=75m), 14-day duplicate block & sensitive filter, update/review/recycle posts, or cross-post Reels/Trial Reels/Stories/Carousels.',
     inputSchema: {
       type: 'object',
       properties: {
         action: {
           type: 'string',
           enum: [
-            'publish_or_schedule', 'validate_post', 'list_posts', 'get_post',
+            'publish_or_schedule', 'validate_post', 'list_posts', 'get_post', 'update_post',
+            'update_recycling', 'stop_recycling', 'review_post',
             'get_poll', 'toggle_comments', 'retry_post', 'unpublish_or_delete',
             'prepare_media', 'validate_media'
           ],
@@ -428,6 +461,7 @@ const TOOLS = [
         account_id: { type: 'string' },
         profile_id: { type: 'string' },
         post_id: { type: 'string' },
+        queue_id: { type: 'string' },
         platform: { type: 'string', default: 'instagram' },
         additional_platforms: { type: 'array', items: { type: 'object' }, description: 'Extra cross-post targets: [{ platform, accountId, customContent?, customMedia?, platformOptions? }]' },
         content: { type: 'string', description: 'Post caption / text' },
@@ -445,9 +479,17 @@ const TOOLS = [
         scheduled_for: { type: 'string', description: 'ISO 8601 timestamp' },
         timezone: { type: 'string', default: 'Asia/Kolkata' },
         queued_from_profile: { type: 'string' },
-        queue_id: { type: 'string' },
         is_draft: { type: 'boolean', default: false },
         requires_approval: { type: 'boolean', default: false },
+        auto_space_schedule: { type: 'boolean', default: false, description: 'Automatically shift a too-close timestamp to next safe IST slot' },
+        bypass_safety_guard: { type: 'boolean', default: false },
+        song_name: { type: 'string', description: 'Song filename for same-day song diversity ledger' },
+        is_trial: { type: 'boolean', default: false, description: 'Publish as Instagram Trial Reel (SS_PERFORMANCE)' },
+        recycle_enabled: { type: 'boolean', default: true },
+        interval_days: { type: 'number', default: 30 },
+        max_repeats: { type: 'number', default: 3 },
+        decision: { type: 'string', enum: ['approve', 'reject'], default: 'approve' },
+        note: { type: 'string' },
         comments_enabled: { type: 'boolean', default: true },
         instagram_options: { type: 'object', description: 'Full Instagram platformOptions (contentType, shareToFeed, collaborators, userTags, trialParams/trialGraduation, thumbOffset, audioName, audioConfiguration, muteAudio, isAiGenerated, isPaidPartnership, brandedContentSponsors, locationId, firstComment, poll)' },
         status: { type: 'string' },
@@ -458,13 +500,17 @@ const TOOLS = [
   },
   {
     name: 'zernio_analytics',
-    description: 'Read Zernio v2/v1 analytics: post metrics (views, reach, likes, comments, shares, saves), daily follower history (gained/lost), audience demographics, live Instagram account insights, Story insights, share card KPIs, and inbox response metrics.',
+    description: 'Read Zernio v2/v1 analytics: post metrics, account metrics, best-time heatmaps, format breakdown, content decay, daily metrics, external IG posts, follower history, demographics, IG insights, Story insights, share card KPIs, and inbox metrics.',
     inputSchema: {
       type: 'object',
       properties: {
         action: {
           type: 'string',
-          enum: ['post_metrics', 'account_metrics', 'ig_insights', 'follower_history', 'demographics', 'story_insights', 'share_card', 'inbox_metrics'],
+          enum: [
+            'post_metrics', 'account_metrics', 'ig_insights', 'follower_history',
+            'demographics', 'story_insights', 'share_card', 'inbox_metrics',
+            'best_time', 'format_breakdown', 'content_decay', 'daily_metrics', 'external_posts'
+          ],
           default: 'post_metrics'
         },
         account_id: { type: 'string' },
@@ -531,6 +577,7 @@ const TOOLS = [
           enum: [
             'list_comment_automations', 'create_comment_automation', 'toggle_comment_automation',
             'list_workflows', 'create_workflow', 'activate_workflow',
+            'activate_automation', 'pause_automation', 'dry_run_automation', 'export_collected_contacts',
             'list_webhooks', 'create_webhook', 'test_webhook', 'verify_webhook_signature'
           ],
           required: true
@@ -593,6 +640,7 @@ const TOOLS = [
         keywords: { type: 'array', items: { type: 'string' }, description: 'Extra keywords from the video' },
         emoji: { type: 'string', enum: EMOJI_ENUM, description: 'Reaction emoji matching the vibe' },
         language: { type: 'string', enum: ['any', 'hindi', 'punjabi', 'haryanvi', 'english', 'phonk', 'bhojpuri', 'tamil', 'marathi', 'malayalam', 'russian', 'spanish', 'telugu', 'instrumental'], default: 'any' },
+        exclude_songs: { type: 'array', items: { type: 'string' }, description: 'Song filenames to exclude so daily reels never repeat the same track' },
         video_twist_sec: { type: 'number', description: 'Timestamp in seconds where climax/twist hits (used to score zero-silence beat-drop fit)' },
         video_duration_sec: { type: 'number', default: 15 },
         limit: { type: 'number', default: 5 }
@@ -642,6 +690,8 @@ const TOOLS = [
         song_path: { type: 'string', description: 'Optional MP3 song path from /sdcard/Insta Music (or "none" for silent)' },
         song_query: { type: 'string', description: 'Optional multi-word keyword/mood to match song in /sdcard/Insta Music (e.g. "sad heartbreak", "dhappa", "ek khatola", "punjabi swag", "romantic crush"); auto-picks by video context if omitted, or pass "none" to disable' },
         song_mood: { type: 'string', description: 'Optional explicit mood hint for song selection (e.g. "comedy", "sad", "gangster", "romantic", "sigma", "yaari", "party", "chaos")' },
+        exclude_songs: { type: 'array', items: { type: 'string' }, description: 'Song filenames to exclude during batch rendering' },
+        avoid_recent_songs_today: { type: 'boolean', default: true, description: 'Automatically exclude songs already used earlier today in safety-guard ledger' },
         video_twist_sec: { type: 'number', description: 'Exact timestamp in video (seconds) where climax/twist happens so song beat drop lands right on it!' },
         song_drop_sec: { type: 'number', description: 'Optional explicit song beat-drop timestamp in seconds (auto-detected if omitted)' },
         sfx_path: { type: 'string', description: 'Optional SFX file from Sound Effects folders' },
@@ -672,6 +722,43 @@ const TOOLS = [
         output_path: { type: 'string' }
       },
       required: ['video_path', 'caption_text']
+    }
+  },
+  {
+    name: 'meme_daily_manager',
+    description: 'Autonomous 10-Reels/Day Page Manager for @pakamatbro: inspect daily quota/ledger + Zernio scheduled slots, plan 10 staggered IST slots with unique mood & song pairing, batch-render Pro Reels + schedule safely (with Trial Reel mix), or configure daily limits.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['status', 'plan_today', 'render_and_schedule_batch', 'configure'],
+          default: 'status'
+        },
+        account_id: { type: 'string' },
+        profile_id: { type: 'string' },
+        include_remote: { type: 'boolean', default: true },
+        count: { type: 'number', description: 'How many slots to plan (defaults to remaining slots up to 10/day)' },
+        topics: { type: 'array', items: { type: 'string' } },
+        fetch_trends: { type: 'boolean', default: false },
+        preferred_moods: { type: 'array', items: { type: 'string' } },
+        items: {
+          type: 'array',
+          items: { type: 'object' },
+          description: 'Batch items for render_and_schedule_batch (each has videoPath+captionText or pre-rendered mediaPath)'
+        },
+        dry_run: { type: 'boolean', default: false },
+        auto_space_schedule: { type: 'boolean', default: true },
+        default_mood: { type: 'string', default: 'comedy' },
+        caption_font: { type: 'string', enum: ['inter_black', 'kabel'], default: 'inter_black' },
+        quality_preset: { type: 'string', enum: ['1080p', '2k', '4k'], default: '1080p' },
+        fps: { type: 'number', default: 60 },
+        watermark: { type: 'string', default: '' },
+        config_patch: {
+          type: 'object',
+          description: 'Settings update for configure: { dailyTarget, minGapMinutes, dailySlotsIst, trialAfterPostIndex, approvalRequired, duplicateWindowDays, handle, captionFont, qualityPreset }'
+        }
+      }
     }
   }
 ];
@@ -912,6 +999,14 @@ async function handleMcpRequest(req) {
             else if (act === 'list_queues') res = await listQueues({ profileId: args.profile_id });
             else if (act === 'create_queue') res = await createQueue({ profileId: args.profile_id, name: args.name, timezone: args.timezone, slots: args.slots });
             else if (act === 'next_queue_slot') res = await getNextQueueSlot({ profileId: args.profile_id, queueId: args.queue_id });
+            else if (act === 'setup_daily_10_queue') res = await setupDaily10Queue({ profileId: args.profile_id, name: args.name || 'pakamatbro-10-daily', timezone: args.timezone || 'Asia/Kolkata', slotTimes: args.slot_times });
+            else if (act === 'search_hashtag') res = await searchInstagramHashtag({ accountId: args.account_id, hashtag: args.hashtag, limit: args.limit || 20 });
+            else if (act === 'lookup_profile') res = await lookupProfile({ accountId: args.account_id, username: args.username, url: args.url });
+            else if (act === 'list_collabs') res = await listCollaborationInvites({ accountId: args.account_id });
+            else if (act === 'respond_collab') res = await respondCollaborationInvite({ accountId: args.account_id, mediaId: args.media_id, accept: args.accept !== false });
+            else if (act === 'get_messaging_profile') res = await getMessagingProfile({ accountId: args.account_id });
+            else if (act === 'update_messaging_profile') res = await updateMessagingProfile({ accountId: args.account_id, iceBreakers: args.ice_breakers ?? null, persistentMenu: args.persistent_menu ?? null });
+            else if (act === 'external_posts') res = await listAccountExternalPosts({ accountId: args.account_id, limit: args.limit || 25, cursor: args.cursor || '' });
             else throw new Error(`Unknown action for zernio_accounts_and_queues: ${act}`);
             break;
           }
@@ -942,10 +1037,18 @@ async function handleMcpRequest(req) {
                 isDraft: Boolean(args.is_draft),
                 requiresApproval: Boolean(args.requires_approval),
                 validateOnly: act === 'validate_post',
+                autoSpaceSchedule: Boolean(args.auto_space_schedule),
+                bypassSafetyGuard: Boolean(args.bypass_safety_guard),
+                songName: args.song_name || null,
+                isTrial: Boolean(args.is_trial),
                 instagramOptions: args.instagram_options || {}
               });
             } else if (act === 'list_posts') res = await listPosts({ accountId: args.account_id, profileId: args.profile_id, status: args.status, platform: args.platform, limit: args.limit, cursor: args.cursor });
             else if (act === 'get_post') res = await getPost({ postId: args.post_id });
+            else if (act === 'update_post') res = await updatePost({ postId: args.post_id, content: args.content ?? null, title: args.title ?? null, scheduledFor: args.scheduled_for ?? null, timezone: args.timezone ?? null, hashtags: args.hashtags ?? null, isDraft: args.is_draft });
+            else if (act === 'update_recycling') res = await updatePostRecycling({ postId: args.post_id, enabled: args.recycle_enabled !== false, intervalDays: args.interval_days || 30, maxRepeats: args.max_repeats || 3, queueId: args.queue_id || '' });
+            else if (act === 'stop_recycling') res = await stopPostRecycling({ postId: args.post_id });
+            else if (act === 'review_post') res = await reviewPost({ postId: args.post_id, decision: args.decision || 'approve', note: args.note || '' });
             else if (act === 'get_poll') res = await getPostPoll({ postId: args.post_id });
             else if (act === 'toggle_comments') res = await updatePostCommentSettings({ postId: args.post_id, enabled: args.comments_enabled !== false });
             else if (act === 'retry_post') res = await retryPost({ postId: args.post_id });
@@ -1053,6 +1156,7 @@ async function handleMcpRequest(req) {
               keywords: args.keywords || [],
               emoji: args.emoji || '',
               language: args.language || 'any',
+              excludeSongs: args.exclude_songs || [],
               videoTwistSec: args.video_twist_sec ?? null,
               videoDurationSec: args.video_duration_sec ?? 15,
               limit: args.limit || 5
@@ -1084,6 +1188,8 @@ async function handleMcpRequest(req) {
               songPath: args.song_path || null,
               songQuery: args.song_query || '',
               songMood: args.song_mood || '',
+              excludeSongs: args.exclude_songs || [],
+              avoidRecentSongsToday: args.avoid_recent_songs_today !== false,
               videoTwistSec: args.video_twist_sec ?? null,
               songDropSec: args.song_drop_sec ?? null,
               sfxPath: args.sfx_path || null,
@@ -1114,6 +1220,44 @@ async function handleMcpRequest(req) {
               keywords: args.keywords || [],
               outputPath: args.output_path
             });
+            break;
+          }
+          case 'meme_daily_manager': {
+            const act = args.action || 'status';
+            if (act === 'status') {
+              res = await getDailyDashboard({
+                accountId: args.account_id || '',
+                profileId: args.profile_id || '',
+                includeRemote: args.include_remote !== false
+              });
+            } else if (act === 'plan_today') {
+              res = await planDailyTenReels({
+                count: args.count ?? null,
+                topics: args.topics || [],
+                fetchTrends: Boolean(args.fetch_trends),
+                preferredMoods: args.preferred_moods || [],
+                accountId: args.account_id || '',
+                profileId: args.profile_id || '',
+                includeRemote: args.include_remote !== false
+              });
+            } else if (act === 'render_and_schedule_batch') {
+              res = await runDailyBatch({
+                items: args.items || [],
+                accountId: args.account_id || '',
+                profileId: args.profile_id || '',
+                dryRun: Boolean(args.dry_run),
+                autoSpaceSchedule: args.auto_space_schedule !== false,
+                defaultMood: args.default_mood || 'comedy',
+                captionFont: args.caption_font || 'inter_black',
+                qualityPreset: args.quality_preset || '1080p',
+                fps: args.fps || 60,
+                watermark: args.watermark || ''
+              });
+            } else if (act === 'configure') {
+              res = configureDailyManager(args.config_patch || {});
+            } else {
+              throw new Error(`Unknown action for meme_daily_manager: ${act}`);
+            }
             break;
           }
           default:

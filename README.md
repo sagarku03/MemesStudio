@@ -6,7 +6,7 @@
 [![Version](https://img.shields.io/badge/Version-2.0.0-orange.svg)](https://github.com/sagarku03/MemesStudio/releases)
 [![Auto Version](https://img.shields.io/badge/SemVer-Auto--Bump%20+0.0.1%20on%20Push-blue.svg)](https://github.com/sagarku03/MemesStudio/actions)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18-green.svg)](https://nodejs.org)
-[![MCP](https://img.shields.io/badge/Protocol-MCP%2019%20Tools-blue.svg)](https://modelcontextprotocol.io)
+[![MCP](https://img.shields.io/badge/Protocol-MCP%2027%20Tools-blue.svg)](https://modelcontextprotocol.io)
 
 ---
 
@@ -15,7 +15,7 @@
 ```bash
 curl -sL https://raw.githubusercontent.com/sagarku03/MemesStudio/main/install.sh | bash
 ```
-Or clone and run `./setup.sh`. Auto-installs FFmpeg, registers all **19 MCP tools**, installs `SKILL.md`, and creates `/sdcard/Download/Memes/` + `Carousels/` + `Reels/`.
+Or clone and run `./setup.sh`. Auto-installs FFmpeg, registers all **27 MCP tools**, installs `SKILL.md`, and creates `/sdcard/Download/Memes/` + `Carousels/` + `Reels/`.
 
 ---
 
@@ -51,11 +51,12 @@ flowchart TD
 
 ---
 
-## 🛠️ Complete MCP Tools Reference (26 Tools)
+## 🛠️ Complete MCP Tools Reference (27 Tools)
 
 | Category | Tool Name | Purpose |
 | :--- | :--- | :--- |
-| **Pro Reel (v2.0)** | `meme_render_reel_pro` | Exact 60fps (`1080p/2K/4K`) Single-Line Inter Black / Kabel + Google Emojis + Flush Cutout + Smart Song + Beat Sync |
+| **10 Reels/Day Manager** | `meme_daily_manager` | Autonomous `@pakamatbro` 10-Reels/day dashboard, staggered IST slot planner (`>=75m` spacing), batch Pro Reel renderer & Trial Reel publisher |
+| **Pro Reel (v2.0)** | `meme_render_reel_pro` | Exact 60fps (`1080p/2K/4K`) Single-Line Inter Black / Kabel + Google Emojis + Flush Cutout + Smart Song (with same-day song dedup) + Beat Sync |
 | **Smart Song Picker** | `meme_recommend_song` | Context, mood, Hinglish slang, language & beat-drop twist matcher across `/sdcard/Insta Music/` |
 | **Beat Sync (v2.0)** | `meme_analyze_song_drop` | FFmpeg sub-bass RMS analyzer to find any song's Beat Drop / Best Moment |
 | **Local Assets (v2.0)** | `meme_scan_local_assets` | Recursive vault scanner (`A1 Memes`, `Sagar Memes`, `Insta Music`, `Editing/SFX`, `Animeted Emoji`, `Downloads`) |
@@ -65,7 +66,7 @@ flowchart TD
 | **Posts & Albums** | `meme_render_yellow_header`, `meme_render_tweet_card`, `meme_render_fake_chat`, `meme_render_three_panel`, `meme_render_comparison`, `meme_render_split`, `meme_render_carousel` | 1080×1350 4:5 Instagram posts & multi-slide carousels |
 | **Photo Reel** | `meme_render_reel` | 1080×1920 Ken Burns `zoompan` photo-to-reel |
 | **Growth & Direct Publish** | `meme_generate_seo`, `meme_publish_instagram` | 2025–2026 long detailed video-summary SEO Pack + Zernio v2 / Meta Graph API publishing |
-| **Zernio v2 Full Suite** | `zernio_auth_security`, `zernio_accounts_and_queues`, `zernio_publish_or_schedule`, `zernio_analytics`, `zernio_inbox_and_comments`, `zernio_automations_and_webhooks` | Encrypted AES-256-GCM credential vault (`0600`), local presign upload, Reels/Trial Reels/Stories/Carousels, Queue scheduling, Comment-to-DM & Workflows, Analytics, Inbox & Webhooks |
+| **Zernio v2/v1 Full Suite** | `zernio_auth_security`, `zernio_accounts_and_queues`, `zernio_publish_or_schedule`, `zernio_analytics`, `zernio_inbox_and_comments`, `zernio_automations_and_webhooks` | Encrypted AES-256-GCM vault (`0600`), 10/day Safety Guard & Queue setup, hashtag/profile research, collabs, post recycling/reviews, best-time/format/decay analytics, Comment-to-DM, Inbox & Webhooks |
 
 ---
 

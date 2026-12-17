@@ -3,6 +3,9 @@
 import { getAllIndiaTrends } from '../trend_hunter.mjs';
 import { fetchTemplates, downloadTemplate } from '../template_fetcher.mjs';
 import { renderYellowHeaderMeme, renderReelMeme } from '../renderer.mjs';
+import { getBrandConfig, getRecentlyUsedSongsToday } from '../lib/safety-guard.mjs';
+import { getDailyDashboard, planDailyTenReels } from '../lib/daily-manager.mjs';
+import { publishOrSchedulePost } from '../lib/zernio-service.mjs';
 
 const SENSITIVE_RE = /earthquake|death|dead|killed|murder|suicide|accident|flood|crash|terror|attack|rape|war|bomb|disaster|died/i;
 
@@ -55,7 +58,27 @@ function buildMemeCopyForTrend(topic) {
 }
 
 async function runAutopilot() {
-  console.log('\n🤖 MemesStudio v3.0 Daily Autopilot Started...\n');
+  const args = new Set(process.argv.slice(2));
+  const brand = getBrandConfig();
+
+  if (args.has('--dashboard') || args.has('--status')) {
+    const dash = await getDailyDashboard({ includeRemote: !args.has('--local') });
+    console.log(JSON.stringify(dash, null, 2));
+    return;
+  }
+
+  if (args.has('--plan')) {
+    const plan = await planDailyTenReels({ fetchTrends: true, includeRemote: !args.has('--local') });
+    console.log(JSON.stringify(plan, null, 2));
+    return;
+  }
+
+  console.log(`\n🤖 MemesStudio Daily Autopilot Started (${brand.handle}, target: ${brand.dailyTarget}/day)...\n`);
+
+  const dash = await getDailyDashboard({ includeRemote: false });
+  if (args.has('--publish') && !dash.safeToScheduleMore) {
+    throw new Error(`Daily cap (${brand.dailyTarget}/day) already reached for ${dash.dateIst}.`);
+  }
 
   const trends = await getAllIndiaTrends(8);
   const picked = pickSafeTrend(trends);
@@ -78,23 +101,43 @@ async function runAutopilot() {
     punchlineText: copy.punchlineText,
     emoji: copy.emoji,
     topic: picked.topic,
-    watermark: '@soo_funny_memes'
+    watermark: brand.handle
   });
 
+  const usedSongs = getRecentlyUsedSongsToday();
   const reelRes = await renderReelMeme({
     imagePath: dl.templatePath,
     hookText: copy.hookText,
     punchlineText: copy.punchlineText,
     emoji: copy.emoji,
-    watermark: '@soo_funny_memes',
+    watermark: brand.handle,
     duration: 6,
-    motion: 'zoom_in'
+    motion: 'zoom_in',
+    songMood: 'comedy'
   });
 
   console.log('\n✅ Autopilot Generation Complete!');
   console.log('📸 Instagram 4:5 Post :', postRes.galleryPath);
   console.log('🎬 Instagram 9:16 Reel:', reelRes.galleryPath);
+  console.log('🎵 Today songs used   :', usedSongs.length);
   console.log('\n📝 Ready-to-Copy Caption:\n' + postRes.instagramSEO.caption + '\n');
+
+  if (args.has('--publish')) {
+    const nextSlot = dash.slotPlan?.availableSlotsToday?.[0] || null;
+    const isTrial = Boolean(
+      Number(brand.trialAfterPostIndex) > 0 &&
+      (dash.todayStats.usedToday + 1) > Number(brand.trialAfterPostIndex)
+    );
+    const pubRes = await publishOrSchedulePost({
+      platform: 'instagram',
+      mediaPath: reelRes.outputPath,
+      content: reelRes.instagramSEO?.caption || postRes.instagramSEO?.caption,
+      scheduledFor: nextSlot,
+      autoSpaceSchedule: true,
+      isTrial
+    });
+    console.log('🚀 Scheduled via Zernio + Safety Guard:', JSON.stringify(pubRes, null, 2));
+  }
 }
 
 runAutopilot().catch(err => {

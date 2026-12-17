@@ -76,11 +76,12 @@ Besides `meme_render_reel_pro`, all static & album tools remain included (using 
 
 ---
 
-## 3. COMPLETE MCP TOOLS REFERENCE (26 TOOLS)
+## 3. COMPLETE MCP TOOLS REFERENCE (27 TOOLS)
 
+* **10-Reels/Day Page Manager & Safety Guard:** `meme_daily_manager` (`status`, `plan_today`, `render_and_schedule_batch`, `configure` — enforces `10/day` quota, `>=75m` burst spacing across 10 staggered IST slots `08:30`–`22:45`, 14-day duplicate block, sensitive content filter, Trial Reel mix `SS_PERFORMANCE`, and same-day song deduplication)
 * **Local Creator Assets & Beat Sync (v2.0):** `meme_scan_local_assets`, `meme_recommend_song`, `meme_analyze_song_drop`, `meme_download_from_stream`, `meme_render_reel_pro`
 * **Trends & Templates:** `meme_fetch_all_trends`, `meme_fetch_india_trends`, `meme_fetch_twitter_trends`, `meme_fetch_templates`, `meme_download_template`
 * **Posts, Carousels & Photo Reels:** `meme_render_yellow_header`, `meme_render_tweet_card`, `meme_render_fake_chat`, `meme_render_three_panel`, `meme_render_carousel`, `meme_render_comparison`, `meme_render_split`, `meme_render_reel`
-* **Growth, Publishing & Zernio v2 Suite:** `meme_generate_seo`, `meme_publish_instagram`, `zernio_auth_security`, `zernio_accounts_and_queues`, `zernio_publish_or_schedule`, `zernio_analytics`, `zernio_inbox_and_comments`, `zernio_automations_and_webhooks`
+* **Growth, Publishing & Zernio v2/v1 Full Suite:** `meme_generate_seo`, `meme_publish_instagram`, `zernio_auth_security`, `zernio_accounts_and_queues` (profiles, accounts, capabilities, health, 24h limits, audio, stories, queues, `setup_daily_10_queue`, `search_hashtag`, `lookup_profile`, collabs, messaging profile, external posts), `zernio_publish_or_schedule` (publish/schedule/validate/update/review/recycle posts with Safety Guard), `zernio_analytics` (`post_metrics`, `account_metrics`, `ig_insights`, `follower_history`, `demographics`, `story_insights`, `share_card`, `inbox_metrics`, `best_time`, `format_breakdown`, `content_decay`, `daily_metrics`, `external_posts`), `zernio_inbox_and_comments`, `zernio_automations_and_webhooks` (comment-to-DM, workflows, `activate_automation`, `pause_automation`, `dry_run_automation`, `export_collected_contacts`, webhooks)
 
 > **Security & Auto-Upload Law (All Chats):** `ZERNIO_API_KEY` aur Instagram default IDs phone ke encrypted vault (`~/.config/memes-studio/secrets.enc.json`, AES-256-GCM + `0600` perms, outside Git repo) me saved rehte hain. Kisi bhi new chat me jab user Instagram par post/upload/schedule/analytics maange, directly `zernio_auth_security` (`status`), `meme_publish_instagram`, ya `zernio_publish_or_schedule` call karein — yeh automatically mobile vault se encrypted key read kar leta hai (dobara key nahi maangni, aur plaintext secret kabhi log/commit/output nahi karna).

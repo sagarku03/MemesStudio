@@ -18,6 +18,7 @@ import {
 import { generateInstagramSEO } from './seo_helper.mjs';
 import { analyzeSongBestMoment, computeBeatSyncAlignment, selectDropForTwist } from './lib/beat-sync.mjs';
 import { resolveSongForReel } from './lib/song-selector.mjs';
+import { getRecentlyUsedSongsToday } from './lib/safety-guard.mjs';
 import { pickLocalAsset } from './local_assets.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1327,6 +1328,8 @@ export async function renderCapCutStyleReel({
   songPath = null,
   songQuery = '',
   songMood = '',
+  excludeSongs = [],
+  avoidRecentSongsToday = true,
   videoTwistSec = null,
   songDropSec = null,
   sfxPath = null,
@@ -1487,6 +1490,10 @@ export async function renderCapCutStyleReel({
     alternatives: []
   };
   if (muteOriginal || songPath || songQuery || songMood) {
+    const mergedExcludeSongs = [
+      ...(Array.isArray(excludeSongs) ? excludeSongs : []),
+      ...(avoidRecentSongsToday ? getRecentlyUsedSongsToday() : [])
+    ];
     songSelection = resolveSongForReel({
       songPath,
       songQuery,
@@ -1497,7 +1504,8 @@ export async function renderCapCutStyleReel({
       keywords,
       emoji,
       videoTwistSec: twistSec,
-      videoDurationSec: mainDuration
+      videoDurationSec: mainDuration,
+      excludeSongs: mergedExcludeSongs
     });
   }
 
