@@ -24,16 +24,16 @@ When asked to hunt viral Instagram Reels using the built-in browser (`browser_mc
    * Call `meme_download_from_stream` to save/merge directly into `/sdcard/Download/`.
    * Always unlock browser (`browser_lock` `locked=false`) when done!
 
-### Stage 2: One-Pass Pre-Edit Video Analysis (`meme_analyze_raw_video`) — NEVER Edit Blindly!
-Before calling `meme_render_reel_pro`, run **`meme_analyze_raw_video`** ONCE on the raw video:
-1. Inspect `storyboardPath` (single 8-frame chronological contact-sheet image via `read_file`) + detected `speech` transcript/language to understand the FULL story, visual frames, spoken dialogue, trim points, and exact climax/twist second (`video_twist_sec`).
-2. **8-Category Reel Mood Classification (`reel_type`) — Not Everything Is Funny!:**
-   * Classify truthfully from the video content: `funny_comedy`, `emotional_sad`, `wholesome_heartwarming`, `couple_romantic`, `sigma_motivation`, `savage_roast`, `shock_twist`, `relatable_daily`.
-   * **Strict Tone Law:** An **`emotional_sad`** or **`wholesome_heartwarming`** video MUST get emotional/heartwarming songs (never comedy/party bhangra!), emotional cutouts (never laughing PNGs!), emotional top emoji (`sob` / `brokenheart` / `flushed`), and dil-touching emotional Hinglish SEO captions/hashtags!
-3. **Hindi Dialogue vs Non-Hindi Audio Rule (`audio_mode`):**
-   * **Hindi / Hinglish Dialogue (`audio_mode: 'hindi_dialogue_bgm'`):** If people in the clip are speaking Hindi/Hinglish (target audience understands Hindi!), **KEEP** original audio crisp (`mute_original: false`) and blend chosen background music softly underneath using automatic **FFmpeg sidechain ducking** (`song` gently ducks whenever speakers talk).
-   * **English / Tamil / Telugu / Foreign / Music-Only (`audio_mode: 'mute_music_only'`):** Mute original audio **100%** and overlay a full-clarity beat-drop synced song from `/sdcard/Insta Music/`.
-4. **Temp Plan Memory & Auto-Cleanup:** `meme_analyze_raw_video` locks all visual/audio/asset decisions into a temporary `.json` + `.md` working plan (`analysis_plan_path`). Pass `analysis_plan_path` into `meme_render_reel_pro` so rendering executes in ONE fast shot and **automatically deletes** the temporary `.json`/`.md`/`storyboard.jpg` right after export!
+### Stage 2: Full Video + Audio Inspection & One-Pass Plan (`read_file` + `meme_analyze_raw_video`) — NEVER Edit Half-Blindly!
+1. **MANDATORY Native Video+Audio Watch:** Always read the original `.mp4` directly via `read_file` AND run `meme_analyze_raw_video` (`1 frame/sec` dense storyboard + speech detection) BEFORE choosing caption, trim, music, or cutout! Watching the actual video with audio reveals facial expressions (e.g. mid-clip smiles), background beats, and exact climax timing that silent thumbnails miss.
+2. **NO Fixed 10s/15s Duration Law (Preserve Natural Length!):** NEVER artificially chop engaging build-up, expressions, or story just to shrink a reel to 10s/15s! Keep the natural full video length (`20s`, `25s`, `35s`, whatever works!) and ONLY trim genuine dead silence, frozen frames, or non-engaging end tails.
+3. **8-Category Reel Mood Classification (`reel_type`) + Family-Safe Song Guard:**
+   * Classify truthfully from BOTH visual+audio content: `funny_comedy`, `emotional_sad`, `wholesome_heartwarming`, `couple_romantic`, `sigma_motivation`, `savage_roast`, `shock_twist`, `relatable_daily`.
+   * **Clean Lyrics Law:** Cute, baby, family, wholesome, romantic, and emotional clips MUST NEVER get explicit/18+/vulgar/roast-rap songs — `song-selector.mjs` enforces clean tracks only, and you MUST confirm selected track lyrics fit the clip!
+4. **Hindi Dialogue vs Non-Hindi Audio Rule (`audio_mode`):**
+   * **Hindi / Hinglish Dialogue (`audio_mode: 'hindi_dialogue_bgm'`):** Keep original Hindi speech crisp (`mute_original: false`) + soft sidechain-ducked BGM bed.
+   * **English / Tamil / Telugu / Foreign / Music-Only (`audio_mode: 'mute_music_only'`):** Mute original audio **100%** and sync a clean `/sdcard/Insta Music/` song drop to `video_twist_sec`.
+5. **Temp Plan Memory & Auto-Cleanup:** `meme_analyze_raw_video` locks all visual/audio/asset decisions into a temporary `.json` + `.md` working plan (`analysis_plan_path`). Pass `analysis_plan_path` into `meme_render_reel_pro` so rendering runs in one fast pass and **automatically deletes** temporary `.json`/`.md`/storyboard files!
 
 ### Stage 3: Select Authentic Assets from Creator's Mobile Vaults
 Call `meme_recommend_song` (to match `/sdcard/Insta Music/` songs by plot, mood, Hinglish vibe, language & beat-drop twist fit) and `meme_scan_local_assets` (supports multi-word & Hinglish mood queries across all phone vaults):
