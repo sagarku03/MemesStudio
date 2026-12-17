@@ -54,7 +54,9 @@ Every song has one iconic **Best Moment / Beat Drop** (regardless of lyric topic
 Follow EVERY visual rule proven in the creator's CapCut master workflow:
 * **Canvas & Aspect (`9:16` pure `#000000`):** `1080×1920` (supports `'1080p'`, `'2k'`, `'4k'`), **`60 fps`**, High bitrate (`CRF 17`, `+faststart`).
 * **Edge-to-Edge Video (`fit_mode: 'capcut_fullwidth'`):** Centered vertically inside pure black bars (~70% video height, clean top & bottom black bars, full `1080px` horizontal width without skinny side pillars).
-* **Single-Line Bold White Top Caption (`caption_bg: false`):** Short punchy Hinglish caption + **Google Noto Color Emoji** rendered strictly as **ONE single horizontal line** using ONLY **`Inter 24pt Black`** or **`Kabel`** (`caption_font: 'inter_black' | 'kabel'`), positioned tightly hugging directly above the video top edge (`capMarginAboveVid: 12px` at 1080p, `#FFFFFF` directly on black `#000000` — **NO dark grey pill box** and zero awkward floating gap!).
+* **Single-Line Bold White Top Caption (`caption_bg: false`, `<= 38–42` chars):**
+  * **ANTI-SPOILER VIRAL HOOK LAW (100+ Comedy/Reels Studies):** **NEVER write a boring literal narration** describing the clip (e.g. `"baby button daba rahi hai"`, `"ladka bhaag raha hai"` — narrating kills surprise & comedy!). Instead, map the video's energy/twist onto a **Relatable Indian Life Metaphor**, **Household Dialogue Colon** (`Mummy: 1 kilo machli le aana 😭`), **POV Frame** (`POV: Dost ne try karne ko bola 💀`), **`... ke baad main` Hook** (`Salary aate hi pehle 5 minute 😂`), or **Deep Emotional Truth** (for sad/wholesome clips). Call `meme_write_meme_captions` (`suggest` / `audit`) to verify zero spoiler & instant `0.5s` laugh/feel!
+  * Rendered strictly as **ONE single horizontal line** using ONLY **`Inter 24pt Black`** or **`Kabel`** (`caption_font: 'inter_black' | 'kabel'`), positioned tightly hugging directly above the video top edge (`capMarginAboveVid: 12px` at 1080p, `#FFFFFF` directly on black `#000000` — **NO dark grey pill box** and zero awkward floating gap!).
 * **Flush Bottom-Left Cutout PNG (`sticker_align: 'flush_bottom_left'`):** Auto-alpha-trimmed reaction PNG placed **100% flush** against the bottom-left inside edge of the video box (zero floating transparent gap), spanning the full clip.
 * **Smart Audio Policy (`audio_mode`):** Defaults dynamically — `'hindi_dialogue_bgm'` keeps Hindi dialogue crystal clear with sidechain-ducked soft BGM; `'mute_music_only'` zeroes non-Hindi/English/Tamil/Telugu audio 100% and lays full beat-synced music.
 * **Single-Shot Temp Plan Cleanup:** Passing `analysis_plan_path` skips duplicate FFmpeg probing and automatically deletes the temp `.md`/`.json`/storyboard files on completion.
@@ -81,10 +83,10 @@ Besides `meme_render_reel_pro`, all static & album tools remain included (using 
 
 ---
 
-## 3. COMPLETE MCP TOOLS REFERENCE (28 TOOLS)
+## 3. COMPLETE MCP TOOLS REFERENCE (29 TOOLS)
 
 * **10-Reels/Day Page Manager & Safety Guard:** `meme_daily_manager` (`status`, `plan_today`, `render_and_schedule_batch`, `configure` — enforces `10/day` quota, `>=75m` burst spacing across 10 staggered IST slots `08:30`–`22:45`, 14-day duplicate block, sensitive content filter, Trial Reel mix `SS_PERFORMANCE`, and same-day song & sticker deduplication)
-* **Single-Pass Video Intelligence & Pro Render:** `meme_analyze_raw_video` (storyboard contact sheet + Hindi vs non-Hindi speech language check + 8-category reel classification + pre-locked song/cutout + auto-cleaned temp `.md`/`.json` brief), `meme_render_reel_pro` (sidechain-ducked Hindi BGM or muted beat-sync + strict emotional/funny/sigma mood fidelity + fast presets)
+* **Single-Pass Video Intelligence, Viral Hook Writer & Pro Render:** `meme_analyze_raw_video` (1-fps storyboard contact sheet + Hindi vs non-Hindi speech language check + 8-category reel classification + pre-locked clean song/cutout + auto-cleaned temp `.md`/`.json` brief), `meme_write_meme_captions` (non-spoiler Desi POV / Metaphor / Dialogue Colon / Emotional caption generator & spoiler auditor), `meme_render_reel_pro` (sidechain-ducked Hindi BGM or muted beat-sync + strict emotional/funny/sigma mood fidelity + fast presets)
 * **Local Creator Assets & Beat Sync (v2.0):** `meme_scan_local_assets`, `meme_recommend_song`, `meme_analyze_song_drop`, `meme_download_from_stream`
 * **Trends & Templates:** `meme_fetch_all_trends`, `meme_fetch_india_trends`, `meme_fetch_twitter_trends`, `meme_fetch_templates`, `meme_download_template`
 * **Posts, Carousels & Photo Reels:** `meme_render_yellow_header`, `meme_render_tweet_card`, `meme_render_fake_chat`, `meme_render_three_panel`, `meme_render_carousel`, `meme_render_comparison`, `meme_render_split`, `meme_render_reel`

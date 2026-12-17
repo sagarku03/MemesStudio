@@ -32,6 +32,7 @@ import { generateInstagramSEO } from './seo_helper.mjs';
 import { publishToInstagram } from './ig_publisher.mjs';
 import { analyzeRawVideoForMeme } from './lib/video-analyzer.mjs';
 import { REEL_TYPE_PROFILES } from './lib/reel-classifier.mjs';
+import { auditCaptionQuality, suggestTopBarCaptions } from './lib/caption-writer.mjs';
 import {
   clearSecureCredentials,
   getCredentialSecurityStatus,
@@ -762,6 +763,22 @@ const TOOLS = [
     }
   },
   {
+    name: 'meme_write_meme_captions',
+    description: 'Generate & audit scroll-stopping single-line Hinglish top-bar meme captions (<= 42 chars, 4-7 words) grounded in Incongruity, Benign Violation, Desi POV Metaphor, Household Dialogue Colon & Emotional Resonance — blocks boring literal video spoilers.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['suggest', 'audit'], default: 'suggest' },
+        reel_type: { type: 'string', enum: REEL_TYPE_ENUM },
+        topic: { type: 'string', description: 'What the clip shows / its emotional or comedy arc' },
+        video_summary: { type: 'string' },
+        transcript: { type: 'string' },
+        caption_text: { type: 'string', description: 'Candidate top-bar caption to score/audit (for action: "audit")' },
+        limit: { type: 'number', default: 6 }
+      }
+    }
+  },
+  {
     name: 'meme_daily_manager',
     description: 'Autonomous 10-Reels/Day Page Manager for @pakamatbro: inspect daily quota/ledger + Zernio scheduled slots, plan 10 staggered IST slots with unique mood & song pairing, batch-render Pro Reels + schedule safely (with Trial Reel mix), or configure daily limits.',
     inputSchema: {
@@ -1285,6 +1302,25 @@ async function handleMcpRequest(req) {
               keywords: args.keywords || [],
               outputPath: args.output_path
             });
+            break;
+          }
+          case 'meme_write_meme_captions': {
+            const act = args.action || 'suggest';
+            if (act === 'audit') {
+              res = auditCaptionQuality(args.caption_text || '', {
+                videoSummary: args.video_summary || '',
+                topic: args.topic || '',
+                reelType: args.reel_type || ''
+              });
+            } else {
+              res = suggestTopBarCaptions({
+                reelType: args.reel_type || '',
+                topic: args.topic || '',
+                videoSummary: args.video_summary || '',
+                transcript: args.transcript || '',
+                limit: args.limit || 6
+              });
+            }
             break;
           }
           case 'meme_daily_manager': {

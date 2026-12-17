@@ -6,7 +6,7 @@
 [![Version](https://img.shields.io/badge/Version-2.0.0-orange.svg)](https://github.com/sagarku03/MemesStudio/releases)
 [![Auto Version](https://img.shields.io/badge/SemVer-Auto--Bump%20+0.0.1%20on%20Push-blue.svg)](https://github.com/sagarku03/MemesStudio/actions)
 [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18-green.svg)](https://nodejs.org)
-[![MCP](https://img.shields.io/badge/Protocol-MCP%2028%20Tools-blue.svg)](https://modelcontextprotocol.io)
+[![MCP](https://img.shields.io/badge/Protocol-MCP%2029%20Tools-blue.svg)](https://modelcontextprotocol.io)
 
 ---
 
@@ -15,7 +15,7 @@
 ```bash
 curl -sL https://raw.githubusercontent.com/sagarku03/MemesStudio/main/install.sh | bash
 ```
-Or clone and run `./setup.sh`. Auto-installs FFmpeg, registers all **28 MCP tools**, installs `SKILL.md`, and creates `/sdcard/Download/Memes/` + `Carousels/` + `Reels/`.
+Or clone and run `./setup.sh`. Auto-installs FFmpeg, registers all **29 MCP tools**, installs `SKILL.md`, and creates `/sdcard/Download/Memes/` + `Carousels/` + `Reels/`.
 
 ---
 
@@ -51,11 +51,12 @@ flowchart TD
 
 ---
 
-## 🛠️ Complete MCP Tools Reference (28 Tools)
+## 🛠️ Complete MCP Tools Reference (29 Tools)
 
 | Category | Tool Name | Purpose |
 | :--- | :--- | :--- |
-| **Pre-Edit Video Analyzer** | `meme_analyze_raw_video` | One-pass raw video analyzer: 8-frame storyboard strip + Hindi vs non-Hindi speech detection + 8-type mood classifier (`emotional_sad`, `funny_comedy`, `wholesome_heartwarming`, `sigma_motivation`, etc.) + temp `.md`/`.json` brief auto-cleaned after render |
+| **Viral Hook Writer** | `meme_write_meme_captions` | Generates & audits non-spoiler single-line Hinglish meme captions (`<=42` chars, Desi POV Metaphor / Dialogue Colon / Emotional hooks; blocks boring video narration) |
+| **Pre-Edit Video Analyzer** | `meme_analyze_raw_video` | One-pass raw video analyzer: 1-fps dense storyboard strip + Hindi vs non-Hindi speech detection + 8-type mood classifier (`emotional_sad`, `funny_comedy`, `wholesome_heartwarming`, `sigma_motivation`, etc.) + temp `.md`/`.json` brief auto-cleaned after render |
 | **10 Reels/Day Manager** | `meme_daily_manager` | Autonomous `@pakamatbro` 10-Reels/day dashboard, staggered IST slot planner (`>=75m` spacing), batch Pro Reel renderer & Trial Reel publisher |
 | **Pro Reel (v2.0)** | `meme_render_reel_pro` | Exact 60fps (`1080p/2K/4K`) Single-Line Inter Black / Kabel + Google Emojis + Flush Mood-Matched Cutout + Hindi Sidechain-Ducked BGM or Muted Beat-Synced Song |
 | **Smart Song Picker** | `meme_recommend_song` | Context, mood, Hinglish slang, language & beat-drop twist matcher across `/sdcard/Insta Music/` |

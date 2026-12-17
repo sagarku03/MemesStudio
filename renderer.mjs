@@ -22,6 +22,7 @@ import { resolveStickerForReel } from './lib/sticker-selector.mjs';
 import { getRecentlyUsedSongsToday, getRecentlyUsedStickers, recordRecentStickerUsed } from './lib/safety-guard.mjs';
 import { probeMedia, detectCropBounds } from './lib/media-probe.mjs';
 import { classifyReelType, decideAudioMode } from './lib/reel-classifier.mjs';
+import { auditCaptionQuality } from './lib/caption-writer.mjs';
 import { loadAnalysisPlan, cleanupAnalysisPlan } from './lib/video-analyzer.mjs';
 import { pickLocalAsset } from './local_assets.mjs';
 
@@ -1878,11 +1879,18 @@ export async function renderCapCutStyleReel({
       }
     });
 
+    const captionQuality = auditCaptionQuality(cleanCaption, {
+      videoSummary: activeSummary,
+      topic,
+      reelType: activeReelType
+    });
+
     return {
       success: true,
       outputPath: out,
       galleryPath,
       reelType: activeReelType,
+      captionQuality,
       audioMode: audioDecision.audioMode,
       audioDecision,
       durationSeconds: totalDuration,

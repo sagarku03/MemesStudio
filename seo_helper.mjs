@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { classifyReelType } from './lib/reel-classifier.mjs';
+import { suggestTopBarCaptions } from './lib/caption-writer.mjs';
 
 const NICHE_CONFIG = {
   corporate: {
@@ -445,10 +446,18 @@ export function generateInstagramSEO({
   const altTextSummary = detailedSummary.replace(/\s+/g, ' ').slice(0, 220).trim();
   const altText = `Indian Hinglish ${format} by ${watermark} featuring ${hookText || topic || nicheCfg.label}. ${altTextSummary}`;
 
+  const topBarCaptionIdeas = suggestTopBarCaptions({
+    reelType: typeProfile.id,
+    topic,
+    videoSummary: detailedSummary,
+    limit: 5
+  }).candidates;
+
   const seo = {
     niche: detectedNiche,
     reelType: typeProfile.id,
     format,
+    topBarCaptionIdeas,
     headlineHook,
     videoSummary: detailedSummary,
     caption,
