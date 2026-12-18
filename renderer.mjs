@@ -21,7 +21,7 @@ import { resolveSongForReel } from './lib/song-selector.mjs';
 import { resolveStickerForReel } from './lib/sticker-selector.mjs';
 import { detectGreenScreenClip, recommendReactionClipsForVideo } from './lib/reaction-selector.mjs';
 import { getRecentlyUsedSongsToday, getRecentlyUsedStickers, recordRecentStickerUsed } from './lib/safety-guard.mjs';
-import { probeMedia, detectCropBounds, detectSafeStickerCorner, detectCharacterFaceCrop } from './lib/media-probe.mjs';
+import { probeMedia, detectCropBounds, detectSafeStickerCorner, detectCharacterFaceCrop, measureAudioLoudness } from './lib/media-probe.mjs';
 import { classifyReelType, decideAudioMode } from './lib/reel-classifier.mjs';
 import { auditCaptionQuality } from './lib/caption-writer.mjs';
 import { resolveEditingStyle } from './lib/styles-registry.mjs';
@@ -1358,6 +1358,8 @@ async function prepareReactionCues({
     } else if (mode === 'greenscreen') {
       activeCrop = await detectCropBounds(clipPath, Math.min(0.55, cueDur * 0.3));
     }
+    const wantsAudio = Boolean(cProbe.hasAudio) && !(item?.muteAudio === true || item?.mute_audio === true);
+    const audioStats = wantsAudio ? await measureAudioLoudness(clipPath, cueDur) : { hasAudibleSpeech: false, makeupDb: 0 };
 
     resolved.push({
       clipPath,
@@ -1371,10 +1373,12 @@ async function prepareReactionCues({
       activeCrop,
       faceTrack,
       hasAudio: Boolean(cProbe.hasAudio),
+      hasAudibleSpeech: audioStats.hasAudibleSpeech,
+      makeupDb: audioStats.makeupDb,
       width: cProbe.width || 640,
       height: cProbe.height || 640,
       muteAudio: item?.muteAudio === true || item?.mute_audio === true,
-      volume: Math.max(0.1, Math.min(1.5, Number(item?.volume ?? 0.92)))
+      volume: Math.max(0.1, Math.min(2.0, Number(item?.volume ?? 1.15)))
     });
   }
   return resolved;
@@ -1996,6 +2000,7 @@ export async function renderCapCutStyleReel({
 
     const useOrigAudio = !effectiveMuteOrig && probe.hasAudio;
     const useCutAudio = hasCutaway && cutProbe?.hasAudio;
+    const cutAudioStats = useCutAudio ? await measureAudioLoudness(resolvedCutaway, cutawayDur) : { hasAudibleSpeech: false, makeupDb: 0 };
     const audibleCues = resolvedReactionCues.filter(c => c.hasAudio && !c.muteAudio);
     if (!hasSong && !useOrigAudio && !hasSfx && !useCutAudio && audibleCues.length === 0) {
       inputs.push('-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100');
@@ -2151,7 +2156,8 @@ export async function renderCapCutStyleReel({
     }
     if (hasSong) {
       const delayFilter = beatAlignment.delayMs > 0 ? `,adelay=${beatAlignment.delayMs}|${beatAlignment.delayMs}` : '';
-      const songVol = useOrigAudio ? audioDecision.songVolume : 0.96;
+      const hasAudibleOverlayOrCut = audibleCues.length > 0 || useCutAudio;
+      const songVol = useOrigAudio ? audioDecision.songVolume : (hasAudibleOverlayOrCut ? 0.74 : 0.96);
       const songTrimDur = totalDuration;
       if (useSidechainDucking) {
         filterParts.push(`[${songIdx}:a]aresample=44100,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS${delayFilter},atrim=0:${songTrimDur},volume=${songVol}[song_pre]`);
@@ -2164,7 +2170,8 @@ export async function renderCapCutStyleReel({
     for (let i = 0; i < audibleCues.length; i++) {
       const rc = audibleCues[i];
       const rcDelayMs = Math.max(0, Math.round(rc.startSec * 1000));
-      filterParts.push(`[${rc.inputIdx}:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:${rc.durationSec},adelay=${rcDelayMs}|${rcDelayMs},volume=${rc.volume}[rcaud_${i}]`);
+      const boostFilter = rc.makeupDb > 0 ? `,volume=${rc.makeupDb}dB` : '';
+      filterParts.push(`[${rc.inputIdx}:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:${rc.durationSec}${boostFilter},alimiter=limit=0.92,volume=${rc.volume},adelay=${rcDelayMs}|${rcDelayMs}[rcaud_${i}]`);
       audioBranches.push(`[rcaud_${i}]`);
     }
     if (hasSfx) {
@@ -2174,7 +2181,8 @@ export async function renderCapCutStyleReel({
     }
     if (useCutAudio) {
       const cutDelayMs = Math.round(mainDuration * 1000);
-      filterParts.push(`[${cutIdx}:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:${cutawayDur},adelay=${cutDelayMs}|${cutDelayMs},volume=1.0[cuta]`);
+      const cutBoostFilter = cutAudioStats.makeupDb > 0 ? `,volume=${cutAudioStats.makeupDb}dB` : '';
+      filterParts.push(`[${cutIdx}:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:${cutawayDur}${cutBoostFilter},alimiter=limit=0.92,volume=1.1,adelay=${cutDelayMs}|${cutDelayMs}[cuta]`);
       audioBranches.push('[cuta]');
     }
 
@@ -2187,7 +2195,7 @@ export async function renderCapCutStyleReel({
       filterParts.push(`${audioBranches[0]}atrim=0:${totalDuration},afade=t=out:st=${fadeSt}:d=${fadeDur.toFixed(2)}[outa]`);
       finalAudioLabel = '[outa]';
     } else {
-      filterParts.push(`${audioBranches.join('')}amix=inputs=${audioBranches.length}:duration=longest:normalize=0,atrim=0:${totalDuration},afade=t=out:st=${fadeSt}:d=${fadeDur.toFixed(2)}[outa]`);
+      filterParts.push(`${audioBranches.join('')}amix=inputs=${audioBranches.length}:duration=longest:normalize=0,alimiter=limit=0.95,atrim=0:${totalDuration},afade=t=out:st=${fadeSt}:d=${fadeDur.toFixed(2)}[outa]`);
       finalAudioLabel = '[outa]';
     }
 
