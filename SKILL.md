@@ -37,7 +37,7 @@ When asked to hunt viral Instagram Reels using the built-in browser (`browser_mc
 
 ### Stage 3: Select Authentic Assets from Creator's Mobile Vaults
 Call `meme_recommend_song` (to match `/sdcard/Insta Music/` songs by plot, mood, Hinglish vibe, language & beat-drop twist fit) and `meme_scan_local_assets` (supports multi-word & Hinglish mood queries across all phone vaults):
-* **Meme Reaction Cutout PNGs (`stickers`):** `/sdcard/A1 Memes/Memes Images/` (exclusively mobile background-removed reaction PNG folder — `character_reaction_mood.png` filenames). Leave `sticker_query` empty by default so `meme_render_reel_pro` automatically matches reaction expression to video plot/emoji/mood and rotates across all 90+ cutouts without ever repeating recent images.
+* **Meme Reaction Cutout PNGs (`stickers`):** `/sdcard/A1 Memes/Memes Images/` (exclusively mobile background-removed reaction PNG folder — `character_reaction_mood.png` filenames). Leave `sticker_query` empty by default so `meme_render_reel_pro` automatically picks the best mood-matched expression for each video (no forced exclusion that downgrades match quality).
 * **Animated Emojis (`animated_emojis`):** `/sdcard/Editing/Materials/Animeted Emoji/`.
 * **Trending Songs (`songs`):** `/sdcard/Insta Music/` (exclusively mobile Insta Music folder — descriptive `snake_case` filenames with title, artist, language & meme-mood tags; use `meme_recommend_song` or multi-word `song_query` / `song_mood` in `meme_render_reel_pro`).
 * **Sound Effects (`sfx`):** `/sdcard/A1 Memes/Memes Sound Effects/` and `/sdcard/Editing/Sound Effects/` (`Hits`, `Pop`, `Risers`, `Whoosh`, `Glitch`, `Camera Flash`, `Favourite`).
@@ -85,7 +85,7 @@ Besides `meme_render_reel_pro`, all static & album tools remain included (using 
 
 ## 3. COMPLETE MCP TOOLS REFERENCE (29 TOOLS)
 
-* **10-Reels/Day Page Manager & Safety Guard:** `meme_daily_manager` (`status`, `plan_today`, `render_and_schedule_batch`, `configure` — enforces `10/day` quota, `>=75m` burst spacing across 10 staggered IST slots `08:30`–`22:45`, 14-day duplicate block, sensitive content filter, Trial Reel mix `SS_PERFORMANCE`, and same-day song & sticker deduplication)
+* **1–20 Reels/Day Human-Like Scheduler & Safety Guard:** `meme_daily_manager` (`status`, `plan_today`, `render_and_schedule_batch`, `configure` — flexible `1–20/day` ceiling, human-like 3-wave randomized IST scheduling between `06:00–22:00 IST` with non-uniform odd minutes + `>=22m` burst floor, peak-first selection when `<20`, 14-day duplicate block, sensitive content filter, and `SS_PERFORMANCE` Trial Reel mix capped at max `5/day`; never forces song/cutout exclusion so every video always gets its best match)
 * **Single-Pass Video Intelligence, Viral Hook Writer & Pro Render:** `meme_analyze_raw_video` (1-fps storyboard contact sheet + Hindi vs non-Hindi speech language check + 8-category reel classification + pre-locked clean song/cutout + auto-cleaned temp `.md`/`.json` brief), `meme_write_meme_captions` (non-spoiler Desi POV / Metaphor / Dialogue Colon / Emotional caption generator & spoiler auditor), `meme_render_reel_pro` (sidechain-ducked Hindi BGM or muted beat-sync + strict emotional/funny/sigma mood fidelity + fast presets)
 * **Local Creator Assets & Beat Sync (v2.0):** `meme_scan_local_assets`, `meme_recommend_song`, `meme_analyze_song_drop`, `meme_download_from_stream`
 * **Trends & Templates:** `meme_fetch_all_trends`, `meme_fetch_india_trends`, `meme_fetch_twitter_trends`, `meme_fetch_templates`, `meme_download_template`

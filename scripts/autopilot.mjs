@@ -124,7 +124,10 @@ async function runAutopilot() {
 
   if (args.has('--publish')) {
     const nextSlot = dash.slotPlan?.availableSlotsToday?.[0] || null;
+    const trialUsedToday = Number(dash.slotPlan?.trialUsedToday) || 0;
+    const maxTrials = Number(brand.maxTrialReelsPerDay ?? 5);
     const isTrial = Boolean(
+      trialUsedToday < maxTrials &&
       Number(brand.trialAfterPostIndex) > 0 &&
       (dash.todayStats.usedToday + 1) > Number(brand.trialAfterPostIndex)
     );

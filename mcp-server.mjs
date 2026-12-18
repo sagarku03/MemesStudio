@@ -726,12 +726,12 @@ const TOOLS = [
         sticker_query: { type: 'string', description: 'Optional reaction/mood/character keyword (e.g. "laugh", "crying", "smug", "shy", "sigma", "awkward"); leave empty for automatic video-mood matching & non-repeating rotation across all 90+ Memes Images cutouts, or pass "none" to disable' },
         sticker_align: { type: 'string', enum: ['flush_bottom_left', 'overlap'], default: 'flush_bottom_left' },
         exclude_stickers: { type: 'array', items: { type: 'string' }, description: 'Sticker filenames to exclude during batch or varied rendering' },
-        avoid_recent_stickers: { type: 'boolean', default: true, description: 'Automatically exclude the last 35 used cutouts so consecutive videos never repeat the same reaction image' },
+        avoid_recent_stickers: { type: 'boolean', default: false, description: 'Optional: exclude recent cutouts (default false so best mood cutout for the video is always chosen)' },
         song_path: { type: 'string', description: 'Optional MP3 song path from /sdcard/Insta Music (or "none" for silent)' },
         song_query: { type: 'string', description: 'Optional multi-word keyword/mood to match song in /sdcard/Insta Music (e.g. "sad heartbreak", "dhappa", "ek khatola", "punjabi swag", "romantic crush"); auto-picks by video context if omitted, or pass "none" to disable' },
         song_mood: { type: 'string', description: 'Optional explicit mood hint for song selection (e.g. "comedy", "sad", "gangster", "romantic", "sigma", "yaari", "party", "chaos")' },
         exclude_songs: { type: 'array', items: { type: 'string' }, description: 'Song filenames to exclude during batch rendering' },
-        avoid_recent_songs_today: { type: 'boolean', default: true, description: 'Automatically exclude songs already used earlier today in safety-guard ledger' },
+        avoid_recent_songs_today: { type: 'boolean', default: false, description: 'Optional: exclude songs used earlier today (default false so the exact best-matching song for the video is never replaced)' },
         video_twist_sec: { type: 'number', description: 'Exact timestamp in video (seconds) where climax/twist happens so song beat drop lands right on it!' },
         song_drop_sec: { type: 'number', description: 'Optional explicit song beat-drop timestamp in seconds (auto-detected if omitted)' },
         sfx_path: { type: 'string', description: 'Optional SFX file from Sound Effects folders' },
@@ -782,7 +782,7 @@ const TOOLS = [
   },
   {
     name: 'meme_daily_manager',
-    description: 'Autonomous 10-Reels/Day Page Manager for @pakamatbro: inspect daily quota/ledger + Zernio scheduled slots, plan 10 staggered IST slots with unique mood & song pairing, batch-render Pro Reels + schedule safely (with Trial Reel mix), or configure daily limits.',
+    description: 'Autonomous Flexible 1-20 Reels/Day Page Manager for @pakamatbro: inspect daily quota/ledger + Zernio scheduled slots, plan 1-20 human-like randomized IST slots (06:00-22:00 IST 3-wave weighted jitter, min 22m floor, peak-first when <20, max 5 Trial Reels/day), batch-render Pro Reels + schedule safely, or configure limits.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -794,7 +794,7 @@ const TOOLS = [
         account_id: { type: 'string' },
         profile_id: { type: 'string' },
         include_remote: { type: 'boolean', default: true },
-        count: { type: 'number', description: 'How many slots to plan (defaults to remaining slots up to 10/day)' },
+        count: { type: 'number', description: 'How many slots to plan (flexible 1-20/day; defaults to remaining slots up to dailyTarget)' },
         topics: { type: 'array', items: { type: 'string' } },
         fetch_trends: { type: 'boolean', default: false },
         preferred_moods: { type: 'array', items: { type: 'string' } },
@@ -812,7 +812,7 @@ const TOOLS = [
         watermark: { type: 'string', default: '' },
         config_patch: {
           type: 'object',
-          description: 'Settings update for configure: { dailyTarget, minGapMinutes, dailySlotsIst, trialAfterPostIndex, approvalRequired, duplicateWindowDays, handle, captionFont, qualityPreset }'
+          description: 'Settings update for configure: { dailyTarget, minGapMinutes, windowStartIst, windowEndIst, humanRandomScheduling, dailySlotsIst, trialAfterPostIndex, maxTrialReelsPerDay, avoidRecentSongsToday, avoidRecentStickers, approvalRequired, duplicateWindowDays, handle, captionFont, qualityPreset }'
         }
       }
     }
@@ -1270,12 +1270,12 @@ async function handleMcpRequest(req) {
               stickerQuery: args.sticker_query || '',
               stickerAlign: args.sticker_align || 'flush_bottom_left',
               excludeStickers: args.exclude_stickers || [],
-              avoidRecentStickers: args.avoid_recent_stickers !== false,
+              avoidRecentStickers: args.avoid_recent_stickers === true,
               songPath: args.song_path || null,
               songQuery: args.song_query || '',
               songMood: args.song_mood || '',
               excludeSongs: args.exclude_songs || [],
-              avoidRecentSongsToday: args.avoid_recent_songs_today !== false,
+              avoidRecentSongsToday: args.avoid_recent_songs_today === true,
               videoTwistSec: args.video_twist_sec ?? null,
               songDropSec: args.song_drop_sec ?? null,
               sfxPath: args.sfx_path || null,
