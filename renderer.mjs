@@ -21,7 +21,7 @@ import { resolveSongForReel } from './lib/song-selector.mjs';
 import { resolveStickerForReel } from './lib/sticker-selector.mjs';
 import { detectGreenScreenClip, recommendReactionClipsForVideo } from './lib/reaction-selector.mjs';
 import { getRecentlyUsedSongsToday, getRecentlyUsedStickers, recordRecentStickerUsed } from './lib/safety-guard.mjs';
-import { probeMedia, detectCropBounds, detectSafeStickerCorner } from './lib/media-probe.mjs';
+import { probeMedia, detectCropBounds, detectSafeStickerCorner, detectCharacterFaceCrop } from './lib/media-probe.mjs';
 import { classifyReelType, decideAudioMode } from './lib/reel-classifier.mjs';
 import { auditCaptionQuality } from './lib/caption-writer.mjs';
 import { resolveEditingStyle } from './lib/styles-registry.mjs';
@@ -1351,6 +1351,14 @@ async function prepareReactionCues({
       ? (resolved.length % 2 === 0 ? altCorner : safeCorner)
       : posRaw;
 
+    let activeCrop = null;
+    let faceTrack = null;
+    if (mode === 'circle_pip') {
+      faceTrack = await detectCharacterFaceCrop(clipPath, cueDur, cProbe.width || 640, cProbe.height || 480);
+    } else if (mode === 'greenscreen') {
+      activeCrop = await detectCropBounds(clipPath, Math.min(0.55, cueDur * 0.3));
+    }
+
     resolved.push({
       clipPath,
       clipName: basename(clipPath),
@@ -1360,11 +1368,13 @@ async function prepareReactionCues({
       position,
       mode,
       keyHex,
+      activeCrop,
+      faceTrack,
       hasAudio: Boolean(cProbe.hasAudio),
       width: cProbe.width || 640,
       height: cProbe.height || 640,
       muteAudio: item?.muteAudio === true || item?.mute_audio === true,
-      volume: Math.max(0.1, Math.min(1.5, Number(item?.volume ?? 0.95)))
+      volume: Math.max(0.1, Math.min(1.5, Number(item?.volume ?? 0.92)))
     });
   }
   return resolved;
@@ -1786,6 +1796,11 @@ export async function renderCapCutStyleReel({
 
   // Extract inline emojis & resolve crisp Twemoji overlay
   const { cleanCaption, resolvedEmojiKey } = extractInlineEmojiAndCleanText(captionText, effectiveEmoji);
+  const cleanClimaxText = String(climaxText || '')
+    .replace(/\uFE0F/g, '')
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
   const emojiFile = resolvedEmojiKey ? getEmojiPath(resolvedEmojiKey) : null;
   const hasEmoji = Boolean(emojiFile && existsSync(emojiFile));
 
@@ -1889,7 +1904,7 @@ export async function renderCapCutStyleReel({
       text: `{\\pos(${lineX},${capCenterY})}${formatMixedScriptAss(singleLineText)}`
     });
 
-    if (climaxText && String(climaxText).trim()) {
+    if (cleanClimaxText) {
       const cStart = Math.max(0.2, Math.min(mainDuration - 0.8, Number(climaxTextAtSec ?? (mainDuration * 0.72))));
       const cEnd = Math.min(mainDuration, cStart + Math.max(1.2, Number(climaxTextDurationSec) || 3.5));
       const climaxY = Math.min(videoY + scaledH - Math.round(48 * scaleFactor), canvasH - Math.round(140 * scaleFactor));
@@ -1897,7 +1912,7 @@ export async function renderCapCutStyleReel({
         style: 'Climax',
         start: formatAssTime(cStart),
         end: formatAssTime(cEnd),
-        text: `{\\pos(${cx},${climaxY})}${formatMixedScriptAss(String(climaxText).trim())}`
+        text: `{\\pos(${cx},${climaxY})}${formatMixedScriptAss(cleanClimaxText)}`
       });
     }
 
@@ -2044,12 +2059,17 @@ export async function renderCapCutStyleReel({
         const isUpperCenter = rc.position === 'upper_center';
 
         if (rc.mode === 'greenscreen') {
-          const gsH = Math.max(64, Math.floor((gsW * (rc.height / Math.max(1, rc.width))) / 2) * 2);
+          const gsSrcW = rc.activeCrop?.w || rc.width;
+          const gsSrcH = rc.activeCrop?.h || rc.height;
+          const gsActiveCrop = rc.activeCrop && rc.activeCrop.w >= 120 && rc.activeCrop.h >= 120
+            ? `crop=${rc.activeCrop.w}:${rc.activeCrop.h}:${rc.activeCrop.x}:${rc.activeCrop.y},`
+            : '';
+          const gsH = Math.max(64, Math.floor((gsW * (gsSrcH / Math.max(1, gsSrcW))) / 2) * 2);
           const gx = isRight ? (videoX + scaledW - gsW) : videoX;
           const gy = videoY + scaledH - gsH;
           const hflipFilter = isRight ? ',hflip' : '';
           filterParts.push(
-            `[${rc.inputIdx}:v]scale=${gsW}:${gsH},fps=${targetFps},setsar=1,format=rgba${hflipFilter},chromakey=${rc.keyHex || '0x00D800'}:0.16:0.08,trim=0:${rc.durationSec},setpts=PTS-STARTPTS+${rc.startSec}/TB[rcvid_${i}]`,
+            `[${rc.inputIdx}:v]${gsActiveCrop}scale=${gsW}:${gsH},fps=${targetFps},setsar=1,format=rgba${hflipFilter},chromakey=${rc.keyHex || '0x00D800'}:0.16:0.08,trim=0:${rc.durationSec},setpts=PTS-STARTPTS+${rc.startSec}/TB[rcvid_${i}]`,
             `${mainCur}[rcvid_${i}]overlay=x=${gx}:y=${gy}:eof_action=pass:enable='between(t,${rc.startSec},${rc.endSec})'[withrc_${i}]`
           );
           mainCur = `[withrc_${i}]`;
@@ -2063,8 +2083,13 @@ export async function renderCapCutStyleReel({
           const mLabel = pipMaskLabels[pipCounter];
           const rLabel = pipRingLabels[pipCounter];
           pipCounter++;
+          const ab = rc.faceTrack?.activeBounds;
+          const faceBox = rc.faceTrack?.boxSize;
+          const pipCropChain = (ab && faceBox)
+            ? `crop=${ab.w}:${ab.h}:${ab.x}:${ab.y},crop=${faceBox}:${faceBox}:${rc.faceTrack.xExpr}:${rc.faceTrack.yExpr},`
+            : `crop='min(iw,ih)':'min(iw,ih)':'(iw-ow)/2':'(ih-oh)*0.18',`;
           filterParts.push(
-            `[${rc.inputIdx}:v]crop='min(iw,ih)':'min(iw,ih)':'(iw-ow)/2':'(ih-oh)*0.18',scale=${pipSize}:${pipSize},fps=${targetFps},setsar=1,format=rgba[rcraw_${i}]`,
+            `[${rc.inputIdx}:v]${pipCropChain}scale=${pipSize}:${pipSize},fps=${targetFps},setsar=1,format=rgba[rcraw_${i}]`,
             `[rcraw_${i}]${mLabel}alphamerge,trim=0:${rc.durationSec}[rcmasked_${i}]`,
             `[rcmasked_${i}]${rLabel}overlay=0:0:shortest=1,trim=0:${rc.durationSec},setpts=PTS-STARTPTS+${rc.startSec}/TB[rcvid_${i}]`,
             `${mainCur}[rcvid_${i}]overlay=x=${px}:y=${py}:eof_action=pass:enable='between(t,${rc.startSec},${rc.endSec})'[withrc_${i}]`
@@ -2074,35 +2099,20 @@ export async function renderCapCutStyleReel({
       }
     }
 
-    // Concat optional reaction video cutaway cleanly onto identical pure black 9:16 canvas
+    // Concat optional reaction video cutaway matching exact main video frame dimensions (scaledW x scaledH at videoX, videoY)
     let cur = mainCur;
     if (hasCutaway) {
       let cutCropFilter = '';
-      let cutSrcW = cutProbe.width;
-      let cutSrcH = cutProbe.height;
       if (autoCropBlackBars) {
         const cutCrop = await detectCropBounds(resolvedCutaway, Math.min(0.6, (cutProbe.duration || 2) * 0.3));
         if (cutCrop && cutCrop.w >= 120 && cutCrop.h >= 120) {
-          cutSrcW = cutCrop.w;
-          cutSrcH = cutCrop.h;
           cutCropFilter = `crop=${cutCrop.w}:${cutCrop.h}:${cutCrop.x}:${cutCrop.y},`;
         }
       }
-      let cutScaledW = canvasW;
-      let cutScaledH = Math.round(canvasW * (cutSrcH / Math.max(1, cutSrcW)));
-      if (cutScaledH > maxVideoH) {
-        cutScaledH = maxVideoH;
-        cutScaledW = Math.round(maxVideoH * (cutSrcW / Math.max(1, cutSrcH)));
-      }
-      cutScaledW = Math.max(64, Math.floor(cutScaledW / 2) * 2);
-      cutScaledH = Math.max(64, Math.floor(cutScaledH / 2) * 2);
-      const cutX = Math.round((canvasW - cutScaledW) / 2);
-      const cutY = Math.round((canvasH - cutScaledH) / 2);
-
       filterParts.push(
         `color=c=0x000000:s=${canvasW}x${canvasH}:r=${targetFps}:d=${cutawayDur}[cutbg]`,
-        `[${cutIdx}:v]${cutCropFilter}scale=${cutScaledW}:${cutScaledH},fps=${targetFps},setsar=1,trim=0:${cutawayDur},setpts=PTS-STARTPTS[cutvid]`,
-        `[cutbg][cutvid]overlay=x=${cutX}:y=${cutY}:eof_action=pass,trim=0:${cutawayDur},setpts=PTS-STARTPTS,format=yuv420p[cutready]`,
+        `[${cutIdx}:v]${cutCropFilter}scale=${scaledW}:${scaledH}:force_original_aspect_ratio=increase,crop=${scaledW}:${scaledH}:(iw-${scaledW})/2:(ih-${scaledH})*0.2,fps=${targetFps},setsar=1,trim=0:${cutawayDur},setpts=PTS-STARTPTS[cutvid]`,
+        `[cutbg][cutvid]overlay=x=${videoX}:y=${videoY}:eof_action=pass,trim=0:${cutawayDur},setpts=PTS-STARTPTS,format=yuv420p[cutready]`,
         `${mainCur}trim=0:${mainDuration},setpts=PTS-STARTPTS,format=yuv420p[mainready]`,
         `[mainready][cutready]concat=n=2:v=1:a=0[timelinev]`
       );
@@ -2132,7 +2142,8 @@ export async function renderCapCutStyleReel({
     if (useOrigAudio) {
       if (useSidechainDucking) {
         filterParts.push(`[0:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:${mainDuration},highpass=f=85,volume=${audioDecision.origVolume}[orig_raw]`);
-        filterParts.push(`[orig_raw]asplit=2[origa][origsc]`);
+        filterParts.push(`[orig_raw]asplit=2[origa][origsc_raw]`);
+        filterParts.push(`[origsc_raw]apad=whole_dur=${totalDuration}[origsc]`);
       } else {
         filterParts.push(`[0:a]aresample=44100,aformat=channel_layouts=stereo,atrim=0:${mainDuration},highpass=f=85,volume=${audioDecision.origVolume}[origa]`);
       }
@@ -2141,18 +2152,12 @@ export async function renderCapCutStyleReel({
     if (hasSong) {
       const delayFilter = beatAlignment.delayMs > 0 ? `,adelay=${beatAlignment.delayMs}|${beatAlignment.delayMs}` : '';
       const songVol = useOrigAudio ? audioDecision.songVolume : 0.96;
-      const songTrimDur = (useSidechainDucking || hasCutaway) ? mainDuration : totalDuration;
-      const cueBetweenExpr = audibleCues.length > 0
-        ? audibleCues.map(c => `between(t,${c.startSec},${c.endSec})`).join('+')
-        : '';
-      const cueDuckFilter = (!useSidechainDucking && cueBetweenExpr)
-        ? `,volume='if(${cueBetweenExpr},0.38,1)':eval=frame`
-        : '';
+      const songTrimDur = totalDuration;
       if (useSidechainDucking) {
         filterParts.push(`[${songIdx}:a]aresample=44100,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS${delayFilter},atrim=0:${songTrimDur},volume=${songVol}[song_pre]`);
         filterParts.push(`[song_pre][origsc]sidechaincompress=threshold=0.03:ratio=4:attack=35:release=320[songa]`);
       } else {
-        filterParts.push(`[${songIdx}:a]aresample=44100,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS${delayFilter},atrim=0:${songTrimDur},volume=${songVol}${cueDuckFilter}[songa]`);
+        filterParts.push(`[${songIdx}:a]aresample=44100,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS${delayFilter},atrim=0:${songTrimDur},volume=${songVol}[songa]`);
       }
       audioBranches.push('[songa]');
     }
@@ -2263,9 +2268,15 @@ export async function renderCapCutStyleReel({
         startSec: c.startSec,
         durationSec: c.durationSec,
         position: c.position,
-        mode: c.mode
+        mode: c.mode,
+        faceTrack: c.faceTrack ? {
+          boxSize: c.faceTrack.boxSize,
+          method: c.faceTrack.method,
+          faceStartNorm: c.faceTrack.faceStartNorm,
+          faceEndNorm: c.faceTrack.faceEndNorm
+        } : null
       })),
-      climaxText: climaxText || null,
+      climaxText: cleanClimaxText || null,
       songUsed: hasSong ? resolvedSong : null,
       songSelection: {
         method: songSelection.method,
