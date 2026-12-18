@@ -2215,6 +2215,7 @@ export async function renderCapCutStyleReel({
     const captionQuality = auditCaptionQuality(cleanCaption, {
       videoSummary: activeSummary,
       topic,
+      transcript: plan?.speech?.transcript || '',
       reelType: activeReelType
     });
 
@@ -2226,6 +2227,7 @@ export async function renderCapCutStyleReel({
       styleName: resolvedStyle.name,
       reelType: activeReelType,
       captionQuality,
+      captionAuditWarnings: captionQuality.warnings || [],
       audioMode: audioDecision.audioMode,
       audioDecision,
       durationSeconds: totalDuration,

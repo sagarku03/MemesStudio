@@ -780,16 +780,16 @@ const TOOLS = [
   },
   {
     name: 'meme_write_meme_captions',
-    description: 'Generate & audit scroll-stopping single-line Hinglish top-bar meme captions (<= 42 chars, 4-7 words) grounded in Incongruity, Benign Violation, Desi POV Metaphor, Household Dialogue Colon & Emotional Resonance — blocks boring literal video spoilers.',
+    description: 'Generate multi-angle, subject-matched Hinglish top-bar meme captions (<= 42 chars, 4-7 words) AND strictly audit any candidate caption against BOTH hook strength and video subject/age/domain relevance (catches adult-on-child or romantic-on-sad mismatches BEFORE rendering).',
     inputSchema: {
       type: 'object',
       properties: {
         action: { type: 'string', enum: ['suggest', 'audit'], default: 'suggest' },
         reel_type: { type: 'string', enum: REEL_TYPE_ENUM },
-        topic: { type: 'string', description: 'What the clip shows / its emotional or comedy arc' },
-        video_summary: { type: 'string' },
+        topic: { type: 'string', description: 'Exact characters/setting/plot of the clip (e.g. "two small barefoot kids working with stones", "puppy eating", etc.)' },
+        video_summary: { type: 'string', description: 'Full detailed summary of what happens start-to-end in the video so captions match the exact subject/age/emotion' },
         transcript: { type: 'string' },
-        caption_text: { type: 'string', description: 'Candidate top-bar caption to score/audit (for action: "audit")' },
+        caption_text: { type: 'string', description: 'Candidate top-bar caption to score & check for context/age/tone match (for action: "audit")' },
         limit: { type: 'number', default: 6 }
       }
     }
@@ -1336,6 +1336,7 @@ async function handleMcpRequest(req) {
               res = auditCaptionQuality(args.caption_text || '', {
                 videoSummary: args.video_summary || '',
                 topic: args.topic || '',
+                transcript: args.transcript || '',
                 reelType: args.reel_type || ''
               });
             } else {
