@@ -26,6 +26,7 @@ import { classifyReelType, decideAudioMode } from './lib/reel-classifier.mjs';
 import { auditCaptionQuality } from './lib/caption-writer.mjs';
 import { resolveEditingStyle } from './lib/styles-registry.mjs';
 import { loadAnalysisPlan, cleanupAnalysisPlan } from './lib/video-analyzer.mjs';
+import { generateAiVideoMatte } from './lib/video-bg-remover.mjs';
 import { pickLocalAsset } from './local_assets.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1281,6 +1282,7 @@ const QUALITY_PRESETS = {
 async function prepareReactionCues({
   isReactionMemeStyle,
   reactionCues,
+  reactionBgRemove = false,
   plan,
   mainDuration,
   twistSec,
@@ -1374,14 +1376,16 @@ async function prepareReactionCues({
     const endSec = Number((startSec + cueDur).toFixed(2));
     minNextStartSec = endSec;
 
-    let mode = reqMode;
+    const reqRaw = String(item?.mode || 'auto').toLowerCase();
+    const isAiCutoutAlias = ['ai_cutout', 'remove_bg', 'nobg', 'cutout', 'transparent', 'matte'].includes(reqRaw);
+    let mode = isAiCutoutAlias ? 'ai_cutout' : reqRaw;
     let keyHex = item?.keyHex || null;
     if (mode === 'auto' || mode === 'greenscreen') {
       if (gs?.isGreenScreen) {
         mode = 'greenscreen';
         keyHex = keyHex || gs.keyHex || '0x00D800';
-      } else if (reqMode === 'auto') {
-        mode = 'circle_pip';
+      } else if (reqRaw === 'auto') {
+        mode = reactionBgRemove ? 'ai_cutout' : 'circle_pip';
       }
     }
 
@@ -1406,18 +1410,49 @@ async function prepareReactionCues({
     });
   }
 
-  // Stage 3: parallel face-tracking / crop-bounds resolution + reuse Stage-1 speech RMS (zero duplicate audio pass)
+  // Stage 3: parallel face-tracking / crop-bounds / AI matte resolution + reuse Stage-1 speech RMS
   return Promise.all(
     planned.map(async (p) => {
-      const { item, clipPath, cProbe, rawClipDur, win, clipStartSec, startSec, cueDur, endSec, mode, keyHex, position } = p;
+      const { item, clipPath, cProbe, rawClipDur, win, clipStartSec, startSec, cueDur, endSec, keyHex, position } = p;
+      let resolvedMode = p.mode;
       const wantsAudio = Boolean(cProbe.hasAudio) && !(item?.muteAudio === true || item?.mute_audio === true);
       const hasWinLoudness = typeof win?.hasAudibleSpeech === 'boolean' && typeof win?.makeupDb === 'number';
-      const [cropOrTrack, audioStats] = await Promise.all([
-        mode === 'circle_pip'
-          ? detectCharacterFaceCrop(clipPath, Math.min(rawClipDur, clipStartSec + cueDur), cProbe.width || 640, cProbe.height || 480)
-          : mode === 'greenscreen'
-            ? detectCropBounds(clipPath, Math.min(rawClipDur - 0.2, clipStartSec + Math.min(0.55, cueDur * 0.3)))
-            : Promise.resolve(null),
+
+      const resolveVisual = async () => {
+        if (resolvedMode === 'ai_cutout') {
+          try {
+            const lbCrop = await detectCropBounds(clipPath, Math.min(rawClipDur - 0.2, clipStartSec + Math.min(0.55, cueDur * 0.3)));
+            const aiMatte = await generateAiVideoMatte({
+              clipPath,
+              clipStartSec,
+              durationSec: cueDur,
+              targetFps: 24,
+              targetWidth: 384,
+              downsampleRatio: 0.75,
+              cropBounds: lbCrop
+            });
+            return { type: 'ai_cutout', data: aiMatte };
+          } catch (_) {
+            resolvedMode = 'circle_pip';
+          }
+        }
+        if (resolvedMode === 'circle_pip') {
+          return {
+            type: 'circle_pip',
+            data: await detectCharacterFaceCrop(clipPath, Math.min(rawClipDur, clipStartSec + cueDur), cProbe.width || 640, cProbe.height || 480)
+          };
+        }
+        if (resolvedMode === 'greenscreen') {
+          return {
+            type: 'greenscreen',
+            data: await detectCropBounds(clipPath, Math.min(rawClipDur - 0.2, clipStartSec + Math.min(0.55, cueDur * 0.3)))
+          };
+        }
+        return { type: 'none', data: null };
+      };
+
+      const [visualRes, audioStats] = await Promise.all([
+        resolveVisual(),
         wantsAudio
           ? (hasWinLoudness
               ? Promise.resolve({ hasAudibleSpeech: win.hasAudibleSpeech, makeupDb: win.makeupDb })
@@ -1433,10 +1468,11 @@ async function prepareReactionCues({
         durationSec: cueDur,
         endSec,
         position,
-        mode,
+        mode: resolvedMode,
         keyHex,
-        activeCrop: mode === 'greenscreen' ? cropOrTrack : null,
-        faceTrack: mode === 'circle_pip' ? cropOrTrack : null,
+        activeCrop: visualRes.type === 'greenscreen' ? visualRes.data : null,
+        faceTrack: visualRes.type === 'circle_pip' ? visualRes.data : null,
+        aiMatte: visualRes.type === 'ai_cutout' ? visualRes.data : null,
         hasAudio: Boolean(cProbe.hasAudio),
         hasAudibleSpeech: audioStats.hasAudibleSpeech,
         makeupDb: audioStats.makeupDb,
@@ -1470,6 +1506,7 @@ export async function renderCapCutStyleReel({
   excludeStickers = [],
   avoidRecentStickers = false,
   reactionCues = null,
+  reactionBgRemove = false,
   climaxText = '',
   climaxTextAtSec = null,
   climaxTextDurationSec = 3.5,
@@ -1782,6 +1819,7 @@ export async function renderCapCutStyleReel({
   const resolvedReactionCues = await prepareReactionCues({
     isReactionMemeStyle,
     reactionCues,
+    reactionBgRemove,
     plan,
     mainDuration,
     twistSec,
@@ -2063,6 +2101,12 @@ export async function renderCapCutStyleReel({
     for (const rc of resolvedReactionCues) {
       inputs.push('-ss', String(rc.clipStartSec || 0), '-t', String(rc.durationSec), '-i', rc.clipPath);
       rc.inputIdx = nextIdx++;
+      if (rc.mode === 'ai_cutout' && rc.aiMatte?.alphaPath && existsSync(rc.aiMatte.alphaPath)) {
+        inputs.push('-i', rc.aiMatte.alphaPath);
+        rc.alphaIdx = nextIdx++;
+      } else {
+        rc.alphaIdx = -1;
+      }
     }
 
     const useOrigAudio = !effectiveMuteOrig && probe.hasAudio;
@@ -2142,6 +2186,26 @@ export async function renderCapCutStyleReel({
           const hflipFilter = isRight ? ',hflip' : '';
           filterParts.push(
             `[${rc.inputIdx}:v]${gsActiveCrop}scale=${gsW}:${gsH},fps=${pipFps},setsar=1,format=rgba${hflipFilter},chromakey=${rc.keyHex || '0x00D800'}:0.16:0.08,trim=0:${rc.durationSec},setpts=PTS-STARTPTS+${rc.startSec}/TB[rcvid_${i}]`,
+            `${mainCur}[rcvid_${i}]overlay=x=${gx}:y=${gy}:eof_action=pass:enable='between(t,${rc.startSec},${rc.endSec})'[withrc_${i}]`
+          );
+          mainCur = `[withrc_${i}]`;
+        } else if (rc.mode === 'ai_cutout' && rc.alphaIdx >= 0) {
+          const matteFps = Math.min(targetFps, rc.aiMatte?.fps || 24);
+          const sc = rc.aiMatte?.srcCrop || { x: 0, y: 0, w: rc.width, h: rc.height };
+          const mc = rc.aiMatte?.matteCrop || { x: 0, y: 0, w: rc.aiMatte?.matteW || 384, h: rc.aiMatte?.matteH || 216 };
+          const cutW = Math.floor((330 * scaleFactor) / 2) * 2;
+          const cutH = Math.max(64, Math.floor((cutW * (sc.h / Math.max(1, sc.w))) / 2) * 2);
+          const gx = isUpperCenter
+            ? Math.round((canvasW - cutW) / 2)
+            : (isRight ? (videoX + scaledW - cutW) : videoX);
+          const gy = isUpperCenter
+            ? (videoY + Math.round(28 * scaleFactor))
+            : (videoY + scaledH - cutH);
+          const hflipFilter = isRight ? ',hflip' : '';
+          filterParts.push(
+            `[${rc.inputIdx}:v]fps=${matteFps},crop=${sc.w}:${sc.h}:${sc.x}:${sc.y},scale=${cutW}:${cutH},setsar=1,format=rgba[rccolor_${i}]`,
+            `[${rc.alphaIdx}:v]crop=${mc.w}:${mc.h}:${mc.x}:${mc.y},scale=${cutW}:${cutH}:flags=bilinear,format=yuv420p,lutyuv=y='if(lt(val,22),0,if(gt(val,246),255,val))',format=gray[rcalpha_${i}]`,
+            `[rccolor_${i}][rcalpha_${i}]alphamerge${hflipFilter},trim=0:${rc.durationSec},setpts=PTS-STARTPTS+${rc.startSec}/TB[rcvid_${i}]`,
             `${mainCur}[rcvid_${i}]overlay=x=${gx}:y=${gy}:eof_action=pass:enable='between(t,${rc.startSec},${rc.endSec})'[withrc_${i}]`
           );
           mainCur = `[withrc_${i}]`;

@@ -32,6 +32,7 @@ import { generateInstagramSEO } from './seo_helper.mjs';
 import { publishToInstagram } from './ig_publisher.mjs';
 import { analyzeRawVideoForMeme } from './lib/video-analyzer.mjs';
 import { REEL_TYPE_PROFILES } from './lib/reel-classifier.mjs';
+import { exportCutoutVideo } from './lib/video-bg-remover.mjs';
 import { auditCaptionQuality, suggestTopBarCaptions } from './lib/caption-writer.mjs';
 import { EDITING_STYLES } from './lib/styles-registry.mjs';
 import {
@@ -748,9 +749,10 @@ const TOOLS = [
         cutaway_max_sec: { type: 'number', default: 3.5 },
         reaction_cues: {
           type: 'array',
-          description: 'Optional timed animated video reaction overlays for "Reaction Meme" style (auto-selected from /sdcard/A1 Memes if omitted): [{ clipPath, query, startSec, durationSec, position ("auto"|"bottom_left"|"bottom_right"|"upper_center"), mode ("auto"|"greenscreen"|"circle_pip"), muteAudio, volume }]',
+          description: 'Optional timed animated video reaction overlays for "Reaction Meme" style (auto-selected from /sdcard/A1 Memes if omitted): [{ clipPath, query, startSec, durationSec, position ("auto"|"bottom_left"|"bottom_right"|"upper_center"), mode ("auto"|"greenscreen"|"ai_cutout"|"circle_pip"), muteAudio, volume }]. Use mode:"ai_cutout" (or reaction_bg_remove:true) to AI-remove non-green-screen backgrounds cleanly!',
           items: { type: 'object' }
         },
+        reaction_bg_remove: { type: 'boolean', default: false, description: 'If true, removes backgrounds from non-green-screen Reaction Meme overlay clips via RobustVideoMatting AI cutout (cached) instead of circular PiP' },
         climax_text: { type: 'string', description: 'Optional punchy bold white outlined subtitle displayed inside lower video during final climax (e.g. "Hamla achanak se ho gaya 😂")' },
         climax_text_at_sec: { type: 'number', description: 'Optional timestamp (seconds) when climax_text appears (defaults to ~72% of main video duration)' },
         climax_text_duration_sec: { type: 'number', default: 3.5 },
@@ -828,6 +830,30 @@ const TOOLS = [
           type: 'object',
           description: 'Settings update for configure: { dailyTarget, minGapMinutes, windowStartIst, windowEndIst, humanRandomScheduling, dailySlotsIst, trialAfterPostIndex, maxTrialReelsPerDay, defaultStyle, avoidRecentSongsToday, avoidRecentStickers, approvalRequired, duplicateWindowDays, handle, captionFont, qualityPreset }'
         }
+      }
+    }
+  },
+  {
+    name: 'meme_remove_video_background',
+    description: 'AI Video Background Remover (NO green screen required!): removes arbitrary real-world/movie/room backgrounds from any meme video clip using RobustVideoMatting ONNX, crops tight around the foreground subject, preserves audio, and saves a clean green-screen MP4 (universal Android/CapCut/Reels) or transparent VP9 WebM / alpha matte into /sdcard/Download/Memes/Cutouts/.',
+    inputSchema: {
+      type: 'object',
+      required: ['video_path'],
+      properties: {
+        video_path: { type: 'string', description: 'Absolute path to input video clip (no green screen required)' },
+        clip_start_sec: { type: 'number', default: 0, description: 'Optional start timestamp in seconds' },
+        duration_sec: { type: 'number', description: 'Optional duration limit in seconds (defaults to full clip)' },
+        output_format: {
+          type: 'string',
+          enum: ['greenscreen_mp4', 'transparent_webm', 'alpha_matte'],
+          default: 'greenscreen_mp4',
+          description: 'greenscreen_mp4 (default, Android/CapCut/Instagram compatible #00D800), transparent_webm (RGBA VP9 alpha), or alpha_matte (grayscale alpha video)'
+        },
+        output_name: { type: 'string', description: 'Optional output filename prefix' },
+        auto_crop_black_bars: { type: 'boolean', default: true },
+        tight_foreground_crop: { type: 'boolean', default: true },
+        bg_color_hex: { type: 'string', default: '0x00D800', description: 'Background fill hex color when output_format=greenscreen_mp4' },
+        target_fps: { type: 'number', default: 24 }
       }
     }
   }
@@ -1303,6 +1329,7 @@ async function handleMcpRequest(req) {
               cutawayClipQuery: args.cutaway_clip_query || '',
               cutawayMaxSec: args.cutaway_max_sec ?? 3.5,
               reactionCues: Array.isArray(args.reaction_cues) ? args.reaction_cues : null,
+              reactionBgRemove: args.reaction_bg_remove === true,
               climaxText: args.climax_text || '',
               climaxTextAtSec: args.climax_text_at_sec ?? null,
               climaxTextDurationSec: args.climax_text_duration_sec ?? 3.5,
@@ -1386,6 +1413,20 @@ async function handleMcpRequest(req) {
             } else {
               throw new Error(`Unknown action for meme_daily_manager: ${act}`);
             }
+            break;
+          }
+          case 'meme_remove_video_background': {
+            res = await exportCutoutVideo({
+              videoPath: args.video_path,
+              clipStartSec: args.clip_start_sec ?? 0,
+              durationSec: args.duration_sec ?? null,
+              outputFormat: args.output_format || 'greenscreen_mp4',
+              outputName: args.output_name || null,
+              autoCropBlackBars: args.auto_crop_black_bars !== false,
+              tightForegroundCrop: args.tight_foreground_crop !== false,
+              bgColorHex: args.bg_color_hex || '0x00D800',
+              targetFps: args.target_fps || 24
+            });
             break;
           }
           default:
