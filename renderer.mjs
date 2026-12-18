@@ -21,7 +21,7 @@ import { resolveSongForReel } from './lib/song-selector.mjs';
 import { resolveStickerForReel } from './lib/sticker-selector.mjs';
 import { detectGreenScreenClip, recommendReactionClipsForVideo } from './lib/reaction-selector.mjs';
 import { getRecentlyUsedSongsToday, getRecentlyUsedStickers, recordRecentStickerUsed } from './lib/safety-guard.mjs';
-import { probeMedia, detectCropBounds, detectSafeStickerCorner, detectCharacterFaceCrop, measureAudioLoudness } from './lib/media-probe.mjs';
+import { probeMedia, detectCropBounds, detectSafeStickerCorner, detectCharacterFaceCrop, measureAudioLoudness, detectClipReactionWindow } from './lib/media-probe.mjs';
 import { classifyReelType, decideAudioMode } from './lib/reel-classifier.mjs';
 import { auditCaptionQuality } from './lib/caption-writer.mjs';
 import { resolveEditingStyle } from './lib/styles-registry.mjs';
@@ -1316,6 +1316,7 @@ async function prepareReactionCues({
   if (!rawCues || rawCues.length === 0) return [];
 
   const resolved = [];
+  let minNextStartSec = 0;
   for (const item of rawCues.slice(0, 4)) {
     let clipPath = item?.clipPath || item?.clip_path || null;
     const query = item?.query || item?.clipQuery || item?.clip_query || '';
@@ -1325,13 +1326,35 @@ async function prepareReactionCues({
     }
     if (!clipPath || !existsSync(clipPath)) continue;
 
-    const startSec = Math.max(0, Number(item?.startSec ?? item?.start_sec ?? 0));
-    if (startSec >= mainDuration - 0.6) continue;
-
     const cProbe = await probeMedia(clipPath);
-    const maxAvail = Math.max(0.6, Math.min(cProbe.duration || 3.0, mainDuration - startSec - 0.05));
-    const cueDur = Number(Math.max(0.6, Math.min(Number(item?.durationSec ?? item?.duration_sec ?? 2.4), maxAvail)).toFixed(2));
+    const rawClipDur = Math.max(0.6, cProbe.duration || 3.0);
+    const win = await detectClipReactionWindow(clipPath, rawClipDur);
+
+    const clipStartSec = item?.clipStartSec !== undefined || item?.clip_start_sec !== undefined
+      ? Math.max(0, Math.min(rawClipDur - 0.6, Number(item?.clipStartSec ?? item?.clip_start_sec ?? 0)))
+      : win.clipStartSec;
+    const availClipDur = Math.max(0.6, Number((rawClipDur - clipStartSec).toFixed(2)));
+    const naturalDur = Math.min(availClipDur, Math.max(win.naturalDurationSec, Number((win.naturalEndSec - clipStartSec).toFixed(2))));
+
+    let startSec = Math.max(0, Number(item?.startSec ?? item?.start_sec ?? 0));
+    if (minNextStartSec > 0 && startSec < minNextStartSec + 0.25) {
+      startSec = Number((minNextStartSec + 0.25).toFixed(2));
+    }
+    if (startSec >= mainDuration - 0.8) continue;
+
+    const maxAvailOnMain = Math.max(0.6, Math.min(availClipDur, mainDuration - startSec - 0.05));
+    const reqDur = item?.durationSec ?? item?.duration_sec;
+    // Never cut off spoken meme dialogue or expression early unless caller forces strictDuration
+    const minNeededDur = item?.strictDuration === true
+      ? Number(reqDur ?? naturalDur)
+      : Math.max(Number(reqDur || 0), naturalDur);
+    if (maxAvailOnMain < Math.min(naturalDur * 0.85, 1.35) && item?.strictDuration !== true) {
+      continue;
+    }
+
+    const cueDur = Number(Math.max(0.6, Math.min(minNeededDur, maxAvailOnMain)).toFixed(2));
     const endSec = Number((startSec + cueDur).toFixed(2));
+    minNextStartSec = endSec;
 
     const reqMode = String(item?.mode || 'auto').toLowerCase();
     let mode = reqMode;
@@ -1354,16 +1377,17 @@ async function prepareReactionCues({
     let activeCrop = null;
     let faceTrack = null;
     if (mode === 'circle_pip') {
-      faceTrack = await detectCharacterFaceCrop(clipPath, cueDur, cProbe.width || 640, cProbe.height || 480);
+      faceTrack = await detectCharacterFaceCrop(clipPath, Math.min(rawClipDur, clipStartSec + cueDur), cProbe.width || 640, cProbe.height || 480);
     } else if (mode === 'greenscreen') {
-      activeCrop = await detectCropBounds(clipPath, Math.min(0.55, cueDur * 0.3));
+      activeCrop = await detectCropBounds(clipPath, Math.min(rawClipDur - 0.2, clipStartSec + Math.min(0.55, cueDur * 0.3)));
     }
     const wantsAudio = Boolean(cProbe.hasAudio) && !(item?.muteAudio === true || item?.mute_audio === true);
-    const audioStats = wantsAudio ? await measureAudioLoudness(clipPath, cueDur) : { hasAudibleSpeech: false, makeupDb: 0 };
+    const audioStats = wantsAudio ? await measureAudioLoudness(clipPath, Math.min(rawClipDur, clipStartSec + cueDur)) : { hasAudibleSpeech: false, makeupDb: 0 };
 
     resolved.push({
       clipPath,
       clipName: basename(clipPath),
+      clipStartSec,
       startSec,
       durationSec: cueDur,
       endSec,
@@ -1994,7 +2018,7 @@ export async function renderCapCutStyleReel({
     }
 
     for (const rc of resolvedReactionCues) {
-      inputs.push('-ss', '0', '-t', String(rc.durationSec), '-i', rc.clipPath);
+      inputs.push('-ss', String(rc.clipStartSec || 0), '-t', String(rc.durationSec), '-i', rc.clipPath);
       rc.inputIdx = nextIdx++;
     }
 
@@ -2273,8 +2297,10 @@ export async function renderCapCutStyleReel({
       reactionCuesUsed: resolvedReactionCues.map(c => ({
         clipName: c.clipName,
         clipPath: c.clipPath,
+        clipStartSec: c.clipStartSec,
         startSec: c.startSec,
         durationSec: c.durationSec,
+        endSec: c.endSec,
         position: c.position,
         mode: c.mode,
         faceTrack: c.faceTrack ? {
