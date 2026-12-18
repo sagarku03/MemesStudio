@@ -2049,8 +2049,8 @@ export async function renderCapCutStyleReel({
           const gy = videoY + scaledH - gsH;
           const hflipFilter = isRight ? ',hflip' : '';
           filterParts.push(
-            `[${rc.inputIdx}:v]scale=${gsW}:${gsH},fps=${targetFps},setsar=1,format=rgba${hflipFilter},chromakey=${rc.keyHex || '0x00D800'}:0.16:0.08,setpts=PTS-STARTPTS+${rc.startSec}/TB[rcvid_${i}]`,
-            `${mainCur}[rcvid_${i}]overlay=x=${gx}:y=${gy}:enable='between(t,${rc.startSec},${rc.endSec})'[withrc_${i}]`
+            `[${rc.inputIdx}:v]scale=${gsW}:${gsH},fps=${targetFps},setsar=1,format=rgba${hflipFilter},chromakey=${rc.keyHex || '0x00D800'}:0.16:0.08,trim=0:${rc.durationSec},setpts=PTS-STARTPTS+${rc.startSec}/TB[rcvid_${i}]`,
+            `${mainCur}[rcvid_${i}]overlay=x=${gx}:y=${gy}:eof_action=pass:enable='between(t,${rc.startSec},${rc.endSec})'[withrc_${i}]`
           );
           mainCur = `[withrc_${i}]`;
         } else {
@@ -2065,9 +2065,9 @@ export async function renderCapCutStyleReel({
           pipCounter++;
           filterParts.push(
             `[${rc.inputIdx}:v]crop='min(iw,ih)':'min(iw,ih)':'(iw-ow)/2':'(ih-oh)*0.18',scale=${pipSize}:${pipSize},fps=${targetFps},setsar=1,format=rgba[rcraw_${i}]`,
-            `[rcraw_${i}]${mLabel}alphamerge[rcmasked_${i}]`,
-            `[rcmasked_${i}]${rLabel}overlay=0:0:shortest=1,setpts=PTS-STARTPTS+${rc.startSec}/TB[rcvid_${i}]`,
-            `${mainCur}[rcvid_${i}]overlay=x=${px}:y=${py}:enable='between(t,${rc.startSec},${rc.endSec})'[withrc_${i}]`
+            `[rcraw_${i}]${mLabel}alphamerge,trim=0:${rc.durationSec}[rcmasked_${i}]`,
+            `[rcmasked_${i}]${rLabel}overlay=0:0:shortest=1,trim=0:${rc.durationSec},setpts=PTS-STARTPTS+${rc.startSec}/TB[rcvid_${i}]`,
+            `${mainCur}[rcvid_${i}]overlay=x=${px}:y=${py}:eof_action=pass:enable='between(t,${rc.startSec},${rc.endSec})'[withrc_${i}]`
           );
           mainCur = `[withrc_${i}]`;
         }
@@ -2077,11 +2077,22 @@ export async function renderCapCutStyleReel({
     // Concat optional reaction video cutaway cleanly onto identical pure black 9:16 canvas
     let cur = mainCur;
     if (hasCutaway) {
+      let cutCropFilter = '';
+      let cutSrcW = cutProbe.width;
+      let cutSrcH = cutProbe.height;
+      if (autoCropBlackBars) {
+        const cutCrop = await detectCropBounds(resolvedCutaway, Math.min(0.6, (cutProbe.duration || 2) * 0.3));
+        if (cutCrop && cutCrop.w >= 120 && cutCrop.h >= 120) {
+          cutSrcW = cutCrop.w;
+          cutSrcH = cutCrop.h;
+          cutCropFilter = `crop=${cutCrop.w}:${cutCrop.h}:${cutCrop.x}:${cutCrop.y},`;
+        }
+      }
       let cutScaledW = canvasW;
-      let cutScaledH = Math.round(canvasW * (cutProbe.height / Math.max(1, cutProbe.width)));
+      let cutScaledH = Math.round(canvasW * (cutSrcH / Math.max(1, cutSrcW)));
       if (cutScaledH > maxVideoH) {
         cutScaledH = maxVideoH;
-        cutScaledW = Math.round(maxVideoH * (cutProbe.width / Math.max(1, cutProbe.height)));
+        cutScaledW = Math.round(maxVideoH * (cutSrcW / Math.max(1, cutSrcH)));
       }
       cutScaledW = Math.max(64, Math.floor(cutScaledW / 2) * 2);
       cutScaledH = Math.max(64, Math.floor(cutScaledH / 2) * 2);
@@ -2090,9 +2101,9 @@ export async function renderCapCutStyleReel({
 
       filterParts.push(
         `color=c=0x000000:s=${canvasW}x${canvasH}:r=${targetFps}:d=${cutawayDur}[cutbg]`,
-        `[${cutIdx}:v]scale=${cutScaledW}:${cutScaledH},fps=${targetFps},setsar=1[cutvid]`,
-        `[cutbg][cutvid]overlay=x=${cutX}:y=${cutY},format=yuv420p[cutready]`,
-        `${mainCur}format=yuv420p[mainready]`,
+        `[${cutIdx}:v]${cutCropFilter}scale=${cutScaledW}:${cutScaledH},fps=${targetFps},setsar=1,trim=0:${cutawayDur},setpts=PTS-STARTPTS[cutvid]`,
+        `[cutbg][cutvid]overlay=x=${cutX}:y=${cutY}:eof_action=pass,trim=0:${cutawayDur},setpts=PTS-STARTPTS,format=yuv420p[cutready]`,
+        `${mainCur}trim=0:${mainDuration},setpts=PTS-STARTPTS,format=yuv420p[mainready]`,
         `[mainready][cutready]concat=n=2:v=1:a=0[timelinev]`
       );
       cur = '[timelinev]';
