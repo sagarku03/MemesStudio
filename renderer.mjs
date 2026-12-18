@@ -20,7 +20,7 @@ import { analyzeSongBestMoment, computeBeatSyncAlignment, selectDropForTwist } f
 import { resolveSongForReel } from './lib/song-selector.mjs';
 import { resolveStickerForReel } from './lib/sticker-selector.mjs';
 import { getRecentlyUsedSongsToday, getRecentlyUsedStickers, recordRecentStickerUsed } from './lib/safety-guard.mjs';
-import { probeMedia, detectCropBounds } from './lib/media-probe.mjs';
+import { probeMedia, detectCropBounds, detectSafeStickerCorner } from './lib/media-probe.mjs';
 import { classifyReelType, decideAudioMode } from './lib/reel-classifier.mjs';
 import { auditCaptionQuality } from './lib/caption-writer.mjs';
 import { loadAnalysisPlan, cleanupAnalysisPlan } from './lib/video-analyzer.mjs';
@@ -1284,7 +1284,9 @@ export async function renderCapCutStyleReel({
   autoCleanupPlan = true,
   stickerPath = null,
   stickerQuery = '',
-  stickerAlign = 'flush_bottom_left',
+  stickerAlign = 'flush',
+  stickerPosition = 'auto',
+  stickerMirror = 'auto',
   excludeStickers = [],
   avoidRecentStickers = false,
   songPath = null,
@@ -1498,6 +1500,11 @@ export async function renderCapCutStyleReel({
   let stickerCrop = null;
   let stkW = 0;
   let stkH = 0;
+  let resolvedStickerPosition = 'bottom_left';
+  let resolvedStickerAlign = 'flush_bottom_left';
+  let resolvedStickerMirror = false;
+  let stickerPlacementAnalysis = null;
+
   if (hasSticker) {
     const stkProbe = await probeMedia(resolvedSticker);
     stickerCrop = await detectOpaqueAlphaBounds(resolvedSticker, stkProbe.width, stkProbe.height);
@@ -1506,6 +1513,35 @@ export async function renderCapCutStyleReel({
     const ratio = Math.min(maxStkW / Math.max(1, stickerCrop.w), maxStkH / Math.max(1, stickerCrop.h));
     stkW = Math.max(32, Math.floor((stickerCrop.w * ratio) / 2) * 2);
     stkH = Math.max(32, Math.floor((stickerCrop.h * ratio) / 2) * 2);
+
+    const normAlign = String(stickerAlign || 'flush').toLowerCase();
+    const normPos = String(stickerPosition || 'auto').toLowerCase();
+    if (normAlign === 'flush_bottom_right' || normPos === 'bottom_right' || normPos === 'right') {
+      resolvedStickerPosition = 'bottom_right';
+    } else if (normAlign === 'flush_bottom_left' || normPos === 'bottom_left' || normPos === 'left') {
+      resolvedStickerPosition = 'bottom_left';
+    } else {
+      stickerPlacementAnalysis = plan?.stickerPlacement || await detectSafeStickerCorner(videoPath, {
+        duration: mainDuration,
+        cropBounds: { x: cropX, y: cropY, w: cropW, h: cropH }
+      });
+      resolvedStickerPosition = stickerPlacementAnalysis?.recommendedPosition === 'bottom_right'
+        ? 'bottom_right'
+        : 'bottom_left';
+    }
+
+    resolvedStickerAlign = normAlign === 'overlap'
+      ? (resolvedStickerPosition === 'bottom_right' ? 'overlap_bottom_right' : 'overlap')
+      : (resolvedStickerPosition === 'bottom_right' ? 'flush_bottom_right' : 'flush_bottom_left');
+
+    const normMirror = typeof stickerMirror === 'boolean'
+      ? (stickerMirror ? 'always' : 'never')
+      : String(stickerMirror || 'auto').toLowerCase();
+    resolvedStickerMirror = normMirror === 'always' || normMirror === 'true'
+      ? true
+      : (normMirror === 'never' || normMirror === 'false'
+          ? false
+          : resolvedStickerPosition === 'bottom_right');
   }
 
   // Resolve song path cleanly (reuses pre-locked analysis plan song OR resolves mood-strictly) & compute exact beat-drop sync
@@ -1737,18 +1773,23 @@ export async function renderCapCutStyleReel({
 
     let mainCur = '[base]';
 
-    // Bottom-left reaction meme PNG cutout (auto alpha-trimmed, flush on bottom-left inside video edge)
+    // Bottom-left or auto-mirrored Bottom-right reaction meme PNG cutout (avoids covering important left action)
     if (hasSticker) {
-      const stickerX = stickerAlign === 'overlap'
-        ? Math.max(Math.round(12 * scaleFactor), videoX + Math.round(12 * scaleFactor))
-        : videoX;
-      const stickerY = stickerAlign === 'overlap'
+      const isRightSide = resolvedStickerPosition === 'bottom_right';
+      const isOverlap = String(stickerAlign || '').toLowerCase() === 'overlap';
+      const stickerX = isOverlap
+        ? (isRightSide
+            ? Math.min(canvasW - stkW - Math.round(12 * scaleFactor), videoX + scaledW - stkW - Math.round(12 * scaleFactor))
+            : Math.max(Math.round(12 * scaleFactor), videoX + Math.round(12 * scaleFactor)))
+        : (isRightSide ? (videoX + scaledW - stkW) : videoX);
+      const stickerY = isOverlap
         ? Math.min(canvasH - stkH - Math.round(20 * scaleFactor), videoY + scaledH - Math.round(stkH * 0.58))
         : (videoY + scaledH - stkH);
       const cropStk = stickerCrop.cropped
         ? `crop=${stickerCrop.w}:${stickerCrop.h}:${stickerCrop.x}:${stickerCrop.y},`
         : '';
-      filterParts.push(`[${stickerIdx}:v]format=rgba,${cropStk}scale=${stkW}:${stkH},format=rgba[stk]`);
+      const hflipFilter = resolvedStickerMirror ? ',hflip' : '';
+      filterParts.push(`[${stickerIdx}:v]format=rgba,${cropStk}scale=${stkW}:${stkH}${hflipFilter},format=rgba[stk]`);
       filterParts.push(`${mainCur}[stk]overlay=x=${stickerX}:y=${stickerY}[withstk]`);
       mainCur = '[withstk]';
     }
@@ -1905,7 +1946,10 @@ export async function renderCapCutStyleReel({
         excludedRecentCount: stickerSelection.excludedRecentCount,
         alternatives: stickerSelection.alternatives
       },
-      stickerAlign,
+      stickerAlign: resolvedStickerAlign,
+      stickerPosition: resolvedStickerPosition,
+      stickerMirror: resolvedStickerMirror,
+      stickerPlacementAnalysis,
       songUsed: hasSong ? resolvedSong : null,
       songSelection: {
         method: songSelection.method,
