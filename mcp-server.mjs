@@ -33,6 +33,7 @@ import { publishToInstagram } from './ig_publisher.mjs';
 import { analyzeRawVideoForMeme } from './lib/video-analyzer.mjs';
 import { REEL_TYPE_PROFILES } from './lib/reel-classifier.mjs';
 import { auditCaptionQuality, suggestTopBarCaptions } from './lib/caption-writer.mjs';
+import { EDITING_STYLES } from './lib/styles-registry.mjs';
 import {
   clearSecureCredentials,
   getCredentialSecurityStatus,
@@ -98,6 +99,7 @@ const EMOJI_ENUM = [
 ];
 
 const REEL_TYPE_ENUM = Object.keys(REEL_TYPE_PROFILES);
+const REGISTERED_STYLE_LABELS = Object.values(EDITING_STYLES).map(s => `${s.name} (${s.id})`).join(', ');
 
 const TOOLS = [
   {
@@ -691,6 +693,7 @@ const TOOLS = [
       type: 'object',
       properties: {
         video_path: { type: 'string', description: 'Absolute path of downloaded raw video' },
+        style: { type: 'string', default: 'auto', description: `Editing style name or ID ("auto" or one of: ${REGISTERED_STYLE_LABELS}). Defaults to Classic Cutout now and auto-detects when multiple styles exist.` },
         reel_type: { type: 'string', enum: REEL_TYPE_ENUM, description: 'Optional override for 8-category reel mood classification' },
         spoken_language: { type: 'string', description: 'Optional spoken language override (e.g. "hi", "en", "ta", "te") if offline or pre-known' },
         caption_hint: { type: 'string' },
@@ -709,12 +712,13 @@ const TOOLS = [
   },
   {
     name: 'meme_render_reel_pro',
-    description: 'Render creator exact CapCut-Style Pro Meme Reel v2.0 (60fps 1080p/2K/4K 9:16): pure black #000000 canvas, edge-to-edge full-width centered video, mood-matched single-line Inter 24pt Black/Kabel caption + Google Noto Emoji, mood-matched rotating cutout from /sdcard/A1 Memes/Memes Images, smart audio (Hindi dialogue + sidechain-ducked BGM vs 100% muted non-Hindi + beat-synced song), and auto-cleanup of temporary analysis_plan_path.',
+    description: 'Render Meme Reel in "Classic Cutout" (classic_cutout) CapCut-Style v2.0 (60fps 1080p/2K/4K 9:16): pure black #000000 canvas, edge-to-edge full-width centered video, mood-matched single-line Inter 24pt Black/Kabel caption + Google Noto Emoji, smart corner cutout from /sdcard/A1 Memes/Memes Images (auto bottom-left or mirrored bottom-right), smart audio (Hindi dialogue + sidechain-ducked BGM vs 100% muted non-Hindi + beat-synced song), and auto-cleanup of temporary analysis_plan_path.',
     inputSchema: {
       type: 'object',
       properties: {
         video_path: { type: 'string', description: 'Absolute path of downloaded raw video reel' },
         caption_text: { type: 'string', description: 'Short punchy single-line caption placed directly on top black bar above video (e.g. "ATM card ka kya" or emotional caption)' },
+        style: { type: 'string', default: 'auto', description: `Editing style name/ID ("auto" or one of: ${REGISTERED_STYLE_LABELS}). Registered styles: ${REGISTERED_STYLE_LABELS}.` },
         emoji: { type: 'string', enum: EMOJI_ENUM, default: 'auto', description: 'Leave "auto" to auto-pick matching emoji from reel_type/caption (e.g. sob for sad, joy for funny)' },
         reel_type: { type: 'string', enum: REEL_TYPE_ENUM, description: 'Reel mood category so songs, cutouts, emojis & SEO stay 100% true to emotional vs funny vs sigma vs wholesome tone' },
         audio_mode: { type: 'string', enum: ['auto', 'mute_music_only', 'hindi_dialogue_bgm', 'original_only'], default: 'auto', description: 'hindi_dialogue_bgm keeps Hindi dialogue + sidechain-ducked soft BGM bed; mute_music_only mutes English/Tamil/Telugu/non-Hindi clips 100%; auto uses analysis plan or mute_original' },
@@ -814,7 +818,7 @@ const TOOLS = [
         watermark: { type: 'string', default: '' },
         config_patch: {
           type: 'object',
-          description: 'Settings update for configure: { dailyTarget, minGapMinutes, windowStartIst, windowEndIst, humanRandomScheduling, dailySlotsIst, trialAfterPostIndex, maxTrialReelsPerDay, avoidRecentSongsToday, avoidRecentStickers, approvalRequired, duplicateWindowDays, handle, captionFont, qualityPreset }'
+          description: 'Settings update for configure: { dailyTarget, minGapMinutes, windowStartIst, windowEndIst, humanRandomScheduling, dailySlotsIst, trialAfterPostIndex, maxTrialReelsPerDay, defaultStyle, avoidRecentSongsToday, avoidRecentStickers, approvalRequired, duplicateWindowDays, handle, captionFont, qualityPreset }'
         }
       }
     }
@@ -1243,6 +1247,7 @@ async function handleMcpRequest(req) {
           case 'meme_analyze_raw_video': {
             res = await analyzeRawVideoForMeme({
               videoPath: args.video_path,
+              style: args.style || 'auto',
               reelType: args.reel_type || '',
               spokenLanguage: args.spoken_language || '',
               captionHint: args.caption_hint || '',
@@ -1262,6 +1267,7 @@ async function handleMcpRequest(req) {
             res = await renderCapCutStyleReel({
               videoPath: args.video_path,
               captionText: args.caption_text,
+              style: args.style || 'auto',
               emoji: args.emoji || 'auto',
               reelType: args.reel_type || '',
               audioMode: args.audio_mode || 'auto',

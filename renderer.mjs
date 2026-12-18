@@ -23,6 +23,7 @@ import { getRecentlyUsedSongsToday, getRecentlyUsedStickers, recordRecentSticker
 import { probeMedia, detectCropBounds, detectSafeStickerCorner } from './lib/media-probe.mjs';
 import { classifyReelType, decideAudioMode } from './lib/reel-classifier.mjs';
 import { auditCaptionQuality } from './lib/caption-writer.mjs';
+import { resolveEditingStyle } from './lib/styles-registry.mjs';
 import { loadAnalysisPlan, cleanupAnalysisPlan } from './lib/video-analyzer.mjs';
 import { pickLocalAsset } from './local_assets.mjs';
 
@@ -1276,6 +1277,7 @@ const QUALITY_PRESETS = {
 export async function renderCapCutStyleReel({
   videoPath,
   captionText,
+  style = 'auto',
   emoji = '',
   reelType = '',
   audioMode = 'auto',
@@ -1386,6 +1388,12 @@ export async function renderCapCutStyleReel({
       emoji: emoji && emoji !== 'auto' ? emoji : ''
     });
     const activeReelType = typeProfile.id;
+    const resolvedStyle = resolveEditingStyle({
+      style: (style && style !== 'auto') ? style : (plan?.editingStyle?.id || 'auto'),
+      reelType: activeReelType,
+      captionText,
+      videoSummary: activeSummary
+    });
     const effectiveEmoji = (emoji && emoji !== 'auto') ? emoji : (plan?.classification?.suggestedEmoji || typeProfile.defaultEmoji || 'joy');
     const effectiveSongMood = songMood || typeProfile.songMoods[0] || '';
 
@@ -1930,6 +1938,8 @@ export async function renderCapCutStyleReel({
       success: true,
       outputPath: out,
       galleryPath,
+      styleUsed: resolvedStyle.id,
+      styleName: resolvedStyle.name,
       reelType: activeReelType,
       captionQuality,
       audioMode: audioDecision.audioMode,

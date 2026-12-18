@@ -21,12 +21,12 @@ Or clone and run `./setup.sh`. Auto-installs FFmpeg, registers all **29 MCP tool
 
 ## 🔥 What's New in v2.0 (Clean Creator Standard)
 
-- **🎬 Pixel-Accurate CapCut Pro Reel Engine (`meme_render_reel_pro`):**
+- **🎬 Editing Style #1 — `Classic Cutout` (`style: 'classic_cutout'`) via `meme_render_reel_pro`:**
   - **Strictly Single-Line White Top Caption (`caption_bg: false`):** Uses ONLY bundled **`Inter 24pt Black`** or **`Kabel`** (`caption_font: 'inter_black' | 'kabel'`) on ONE clean horizontal line hugging directly above the top edge of the video (`#FFFFFF` on `#000000`, auto-scaled up to `82px`, tight `12px` clearance with zero multi-line overflow or grey pill box).
   - **100% Google Noto Color Emojis:** Official Google Noto Color Emoji PNGs crisp-blended inline right next to captions & headers.
   - **60 fps Ultra-Smooth Export + `1080p` / `2K` / `4K` Quality Presets (`CRF 17`):** Matches CapCut `2K/4K @ 60fps` export pipeline cleanly.
   - **Edge-to-Edge Full-Width Center Framing (`fit_mode: 'capcut_fullwidth'`):** Fits action footage across the entire horizontal canvas width inside pure solid `#000000` top & bottom bars—no cramped side pillars!
-  - **Auto Alpha-Trimmed Flush Bottom-Left Reaction PNG (`sticker_align: 'flush_bottom_left'`):** Uses FFmpeg `alphaextract + cropdetect` to strip invisible transparent cutout margins so character stickers sit **100% flush** at the bottom-left inside edge of the video.
+  - **Smart Auto-Corner & Auto-Mirrored Cutout (`sticker_position: 'auto'`, `sticker_mirror: 'auto'`):** Uses FFmpeg `alphaextract + cropdetect` to strip invisible margins and analyzes video bottom-left vs bottom-right activity during `meme_analyze_raw_video`: sits flush bottom-left when clear, or moves to `flush_bottom_right` with automatic horizontal mirror (`hflip`) so the cutout faces inward without covering left-side action!
   - **Reaction Video Cutaways & SFX (`cutaway_clip_query`, `sfx_query`):** Seamlessly splices viral reaction `.mp4` clips from `/sdcard/A1 Memes/` right after the main punchline with crisp `0.35s` audio fade.
 - **🎵 Automatic Song Beat-Drop Detector & Sync (`meme_analyze_song_drop`):**
   - Profiles sub-bass RMS energy (`<= 180Hz`) to pinpoint the exact **Best Moment / Beat Drop** of any local track and lands it dead-on `video_twist_sec` with seamless buildup from `00:00`.
@@ -57,8 +57,8 @@ flowchart TD
 | :--- | :--- | :--- |
 | **Viral Hook Writer** | `meme_write_meme_captions` | Generates & audits non-spoiler single-line Hinglish meme captions (`<=42` chars, Desi POV Metaphor / Dialogue Colon / Emotional hooks; blocks boring video narration) |
 | **Pre-Edit Video Analyzer** | `meme_analyze_raw_video` | One-pass raw video analyzer: 1-fps dense storyboard strip + Hindi vs non-Hindi speech detection + 8-type mood classifier (`emotional_sad`, `funny_comedy`, `wholesome_heartwarming`, `sigma_motivation`, etc.) + temp `.md`/`.json` brief auto-cleaned after render |
-| **10 Reels/Day Manager** | `meme_daily_manager` | Autonomous `@pakamatbro` 10-Reels/day dashboard, staggered IST slot planner (`>=75m` spacing), batch Pro Reel renderer & Trial Reel publisher |
-| **Pro Reel (v2.0)** | `meme_render_reel_pro` | Exact 60fps (`1080p/2K/4K`) Single-Line Inter Black / Kabel + Google Emojis + Flush Mood-Matched Cutout + Hindi Sidechain-Ducked BGM or Muted Beat-Synced Song |
+| **1–20 Reels/Day Human Scheduler** | `meme_daily_manager` | Flexible `1–20 Reels/day` `@pakamatbro` dashboard, human-like `06:00–22:00 IST` 3-wave randomized slot planner (min `22m` floor, max `5` Trial Reels/day), batch `Classic Cutout` renderer & publisher |
+| **`Classic Cutout` Pro Reel** | `meme_render_reel_pro` | Named `Classic Cutout` (`classic_cutout`) 60fps (`1080p/2K/4K`) Single-Line Inter Black / Kabel + Google Emojis + Smart Corner Mirrored Cutout + Hindi Sidechain-Ducked BGM or Muted Beat-Synced Song |
 | **Smart Song Picker** | `meme_recommend_song` | Context, mood, Hinglish slang, language & beat-drop twist matcher across `/sdcard/Insta Music/` |
 | **Beat Sync (v2.0)** | `meme_analyze_song_drop` | FFmpeg sub-bass RMS analyzer to find any song's Beat Drop / Best Moment |
 | **Local Assets (v2.0)** | `meme_scan_local_assets` | Recursive vault scanner (`A1 Memes/Memes Images`, `A1 Memes`, `Sagar Memes`, `Insta Music`, `Editing/SFX`, `Animeted Emoji`, `Downloads`) |

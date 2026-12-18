@@ -10,7 +10,15 @@ You execute the **creator's exact 5-stage CapCut + Instagram workflow** pixel-fo
 
 ---
 
-## 1. THE CREATOR'S SIGNATURE PRO REEL WORKFLOW (STAGE BY STAGE)
+## 1. REGISTERED EDITING STYLES (`Classic Cutout` Default)
+
+* **`Classic Cutout` (`style: 'classic_cutout'`)**: Signature 9:16 `#000000` black letterbox, single-line bold white Inter 24pt Black / Kabel top caption + Google Noto Color Emoji, beat-synced Insta Music (or sidechain-ducked Hindi dialogue BGM), and flush bottom-left or auto-mirrored bottom-right PNG cutout.
+* Future styles added to `lib/styles-registry.mjs` can be chosen explicitly by name or auto-detected (`style: 'auto'`) during `meme_analyze_raw_video`.
+* **Max-Resolution Video Download (`yt-dlp`):** `~/.config/yt-dlp/config` prioritizes `-S res,fps,hdr:12,quality,vcodec:h264,acodec:aac` so downloaded Reels/Shorts always pull the sharpest available `1080p`/`2K`/`4K` stream (never downgraded for fallback H.264).
+
+---
+
+## 2. THE `Classic Cutout` PRO REEL WORKFLOW (STAGE BY STAGE)
 
 ### Stage 1: Built-In Browser Instagram Discovery (2 Days Old + 1M+ Views)
 When asked to hunt viral Instagram Reels using the built-in browser (`browser_mcp`):
@@ -50,7 +58,7 @@ Every song has one iconic **Best Moment / Beat Drop** (regardless of lyric topic
    * Align the song's exact beat drop onto `video_twist_sec`.
    * Keep the song's calm buildup running from `00:00` up to `video_twist_sec` (no awkward silent opening gap!), drop the bass RIGHT on `video_twist_sec`, and split/fade cleanly at the video end (`0.35s` fade).
 
-### Stage 5: Render in Exact Creator CapCut Style (`meme_render_reel_pro`)
+### Stage 5: Render in `Classic Cutout` Style (`meme_render_reel_pro`, `style: 'classic_cutout'`)
 Follow EVERY visual rule proven in the creator's CapCut master workflow:
 * **Canvas & Aspect (`9:16` pure `#000000`):** `1080×1920` (supports `'1080p'`, `'2k'`, `'4k'`), **`60 fps`**, High bitrate (`CRF 17`, `+faststart`).
 * **Edge-to-Edge Video (`fit_mode: 'capcut_fullwidth'`):** Centered vertically inside pure black bars (~70% video height, clean top & bottom black bars, full `1080px` horizontal width without skinny side pillars).
