@@ -1260,9 +1260,9 @@ export async function renderReelMeme({
 }
 
 const QUALITY_PRESETS = {
-  '1080p': { width: 1080, height: 1920, crf: '17', preset: 'fast' },
-  '2k': { width: 1440, height: 2560, crf: '17', preset: 'fast' },
-  '4k': { width: 2160, height: 3840, crf: '18', preset: 'fast' }
+  '1080p': { width: 1080, height: 1920, crf: '17', preset: 'veryfast' },
+  '2k': { width: 1440, height: 2560, crf: '17', preset: 'veryfast' },
+  '4k': { width: 2160, height: 3840, crf: '18', preset: 'veryfast' }
 };
 
 /**
@@ -1315,21 +1315,39 @@ async function prepareReactionCues({
   }
   if (!rawCues || rawCues.length === 0) return [];
 
-  const resolved = [];
+  const candidates = rawCues
+    .slice(0, 4)
+    .map((item) => {
+      let clipPath = item?.clipPath || item?.clip_path || null;
+      const query = item?.query || item?.clipQuery || item?.clip_query || '';
+      if ((!clipPath || !existsSync(clipPath)) && query) {
+        const picked = pickLocalAsset({ category: 'clips', query });
+        if (picked) clipPath = picked.path;
+      }
+      return { item, clipPath };
+    })
+    .filter(({ clipPath }) => Boolean(clipPath && existsSync(clipPath)));
+  if (candidates.length === 0) return [];
+
+  // Stage 1: parallel probe, reaction-window detection, and green-screen check across all cue clips
+  const stage1 = await Promise.all(
+    candidates.map(async ({ item, clipPath }) => {
+      const reqMode = String(item?.mode || 'auto').toLowerCase();
+      const cProbe = await probeMedia(clipPath);
+      const rawClipDur = Math.max(0.6, cProbe.duration || 3.0);
+      const [win, gs] = await Promise.all([
+        detectClipReactionWindow(clipPath, rawClipDur),
+        (reqMode === 'auto' || reqMode === 'greenscreen') ? detectGreenScreenClip(clipPath) : Promise.resolve(null)
+      ]);
+      return { item, clipPath, reqMode, cProbe, rawClipDur, win, gs };
+    })
+  );
+
+  // Stage 2: sequential non-overlapping timeline placement on main video
+  const planned = [];
   let minNextStartSec = 0;
-  for (const item of rawCues.slice(0, 4)) {
-    let clipPath = item?.clipPath || item?.clip_path || null;
-    const query = item?.query || item?.clipQuery || item?.clip_query || '';
-    if ((!clipPath || !existsSync(clipPath)) && query) {
-      const picked = pickLocalAsset({ category: 'clips', query });
-      if (picked) clipPath = picked.path;
-    }
-    if (!clipPath || !existsSync(clipPath)) continue;
-
-    const cProbe = await probeMedia(clipPath);
-    const rawClipDur = Math.max(0.6, cProbe.duration || 3.0);
-    const win = await detectClipReactionWindow(clipPath, rawClipDur);
-
+  for (const entry of stage1) {
+    const { item, clipPath, reqMode, cProbe, rawClipDur, win, gs } = entry;
     const clipStartSec = item?.clipStartSec !== undefined || item?.clip_start_sec !== undefined
       ? Math.max(0, Math.min(rawClipDur - 0.6, Number(item?.clipStartSec ?? item?.clip_start_sec ?? 0)))
       : win.clipStartSec;
@@ -1356,12 +1374,10 @@ async function prepareReactionCues({
     const endSec = Number((startSec + cueDur).toFixed(2));
     minNextStartSec = endSec;
 
-    const reqMode = String(item?.mode || 'auto').toLowerCase();
     let mode = reqMode;
     let keyHex = item?.keyHex || null;
     if (mode === 'auto' || mode === 'greenscreen') {
-      const gs = await detectGreenScreenClip(clipPath);
-      if (gs.isGreenScreen) {
+      if (gs?.isGreenScreen) {
         mode = 'greenscreen';
         keyHex = keyHex || gs.keyHex || '0x00D800';
       } else if (reqMode === 'auto') {
@@ -1371,41 +1387,66 @@ async function prepareReactionCues({
 
     const posRaw = String(item?.position || 'auto').toLowerCase();
     const position = posRaw === 'auto'
-      ? (resolved.length % 2 === 0 ? altCorner : safeCorner)
+      ? (planned.length % 2 === 0 ? altCorner : safeCorner)
       : posRaw;
 
-    let activeCrop = null;
-    let faceTrack = null;
-    if (mode === 'circle_pip') {
-      faceTrack = await detectCharacterFaceCrop(clipPath, Math.min(rawClipDur, clipStartSec + cueDur), cProbe.width || 640, cProbe.height || 480);
-    } else if (mode === 'greenscreen') {
-      activeCrop = await detectCropBounds(clipPath, Math.min(rawClipDur - 0.2, clipStartSec + Math.min(0.55, cueDur * 0.3)));
-    }
-    const wantsAudio = Boolean(cProbe.hasAudio) && !(item?.muteAudio === true || item?.mute_audio === true);
-    const audioStats = wantsAudio ? await measureAudioLoudness(clipPath, Math.min(rawClipDur, clipStartSec + cueDur)) : { hasAudibleSpeech: false, makeupDb: 0 };
-
-    resolved.push({
+    planned.push({
+      item,
       clipPath,
-      clipName: basename(clipPath),
+      cProbe,
+      rawClipDur,
+      win,
       clipStartSec,
       startSec,
-      durationSec: cueDur,
+      cueDur,
       endSec,
-      position,
       mode,
       keyHex,
-      activeCrop,
-      faceTrack,
-      hasAudio: Boolean(cProbe.hasAudio),
-      hasAudibleSpeech: audioStats.hasAudibleSpeech,
-      makeupDb: audioStats.makeupDb,
-      width: cProbe.width || 640,
-      height: cProbe.height || 640,
-      muteAudio: item?.muteAudio === true || item?.mute_audio === true,
-      volume: Math.max(0.1, Math.min(2.0, Number(item?.volume ?? 1.15)))
+      position
     });
   }
-  return resolved;
+
+  // Stage 3: parallel face-tracking / crop-bounds resolution + reuse Stage-1 speech RMS (zero duplicate audio pass)
+  return Promise.all(
+    planned.map(async (p) => {
+      const { item, clipPath, cProbe, rawClipDur, win, clipStartSec, startSec, cueDur, endSec, mode, keyHex, position } = p;
+      const wantsAudio = Boolean(cProbe.hasAudio) && !(item?.muteAudio === true || item?.mute_audio === true);
+      const hasWinLoudness = typeof win?.hasAudibleSpeech === 'boolean' && typeof win?.makeupDb === 'number';
+      const [cropOrTrack, audioStats] = await Promise.all([
+        mode === 'circle_pip'
+          ? detectCharacterFaceCrop(clipPath, Math.min(rawClipDur, clipStartSec + cueDur), cProbe.width || 640, cProbe.height || 480)
+          : mode === 'greenscreen'
+            ? detectCropBounds(clipPath, Math.min(rawClipDur - 0.2, clipStartSec + Math.min(0.55, cueDur * 0.3)))
+            : Promise.resolve(null),
+        wantsAudio
+          ? (hasWinLoudness
+              ? Promise.resolve({ hasAudibleSpeech: win.hasAudibleSpeech, makeupDb: win.makeupDb })
+              : measureAudioLoudness(clipPath, Math.min(rawClipDur, clipStartSec + cueDur)))
+          : Promise.resolve({ hasAudibleSpeech: false, makeupDb: 0 })
+      ]);
+
+      return {
+        clipPath,
+        clipName: basename(clipPath),
+        clipStartSec,
+        startSec,
+        durationSec: cueDur,
+        endSec,
+        position,
+        mode,
+        keyHex,
+        activeCrop: mode === 'greenscreen' ? cropOrTrack : null,
+        faceTrack: mode === 'circle_pip' ? cropOrTrack : null,
+        hasAudio: Boolean(cProbe.hasAudio),
+        hasAudibleSpeech: audioStats.hasAudibleSpeech,
+        makeupDb: audioStats.makeupDb,
+        width: cProbe.width || 640,
+        height: cProbe.height || 640,
+        muteAudio: item?.muteAudio === true || item?.mute_audio === true,
+        volume: Math.max(0.1, Math.min(2.0, Number(item?.volume ?? 1.15)))
+      };
+    })
+  );
 }
 
 /**
@@ -1998,9 +2039,11 @@ export async function renderCapCutStyleReel({
     const pipCues = resolvedReactionCues.filter(c => c.mode === 'circle_pip');
     let pipMaskIdx = -1;
     let pipRingIdx = -1;
+    const pipFps = Math.min(targetFps, 30);
     if (pipCues.length > 0) {
       const pipMaskPath = join(tmp, 'pip_circle_mask.png');
       const pipRingPath = join(tmp, 'pip_circle_ring.png');
+      const maxPipCueDur = Number((Math.max(...pipCues.map(c => c.durationSec || 3.0)) + 0.25).toFixed(2));
       createCircleMaskPng({ size: pipSize, outPath: pipMaskPath });
       createRoundedRectPng({
         width: pipSize,
@@ -2011,9 +2054,9 @@ export async function renderCapCutStyleReel({
         borderWidth: Math.max(3, Math.round(5 * scaleFactor)),
         outPath: pipRingPath
       });
-      inputs.push('-loop', '1', '-t', String(mainDuration), '-i', pipMaskPath);
+      inputs.push('-loop', '1', '-framerate', String(pipFps), '-t', String(maxPipCueDur), '-i', pipMaskPath);
       pipMaskIdx = nextIdx++;
-      inputs.push('-loop', '1', '-t', String(mainDuration), '-i', pipRingPath);
+      inputs.push('-loop', '1', '-framerate', String(pipFps), '-t', String(maxPipCueDur), '-i', pipRingPath);
       pipRingIdx = nextIdx++;
     }
 
@@ -2098,7 +2141,7 @@ export async function renderCapCutStyleReel({
           const gy = videoY + scaledH - gsH;
           const hflipFilter = isRight ? ',hflip' : '';
           filterParts.push(
-            `[${rc.inputIdx}:v]${gsActiveCrop}scale=${gsW}:${gsH},fps=${targetFps},setsar=1,format=rgba${hflipFilter},chromakey=${rc.keyHex || '0x00D800'}:0.16:0.08,trim=0:${rc.durationSec},setpts=PTS-STARTPTS+${rc.startSec}/TB[rcvid_${i}]`,
+            `[${rc.inputIdx}:v]${gsActiveCrop}scale=${gsW}:${gsH},fps=${pipFps},setsar=1,format=rgba${hflipFilter},chromakey=${rc.keyHex || '0x00D800'}:0.16:0.08,trim=0:${rc.durationSec},setpts=PTS-STARTPTS+${rc.startSec}/TB[rcvid_${i}]`,
             `${mainCur}[rcvid_${i}]overlay=x=${gx}:y=${gy}:eof_action=pass:enable='between(t,${rc.startSec},${rc.endSec})'[withrc_${i}]`
           );
           mainCur = `[withrc_${i}]`;
@@ -2118,7 +2161,7 @@ export async function renderCapCutStyleReel({
             ? `crop=${ab.w}:${ab.h}:${ab.x}:${ab.y},crop=${faceBox}:${faceBox}:${rc.faceTrack.xExpr}:${rc.faceTrack.yExpr},`
             : `crop='min(iw,ih)':'min(iw,ih)':'(iw-ow)/2':'(ih-oh)*0.18',`;
           filterParts.push(
-            `[${rc.inputIdx}:v]${pipCropChain}scale=${pipSize}:${pipSize},fps=${targetFps},setsar=1,format=rgba[rcraw_${i}]`,
+            `[${rc.inputIdx}:v]${pipCropChain}scale=${pipSize}:${pipSize},fps=${pipFps},setsar=1,format=rgba[rcraw_${i}]`,
             `[rcraw_${i}]${mLabel}alphamerge,trim=0:${rc.durationSec}[rcmasked_${i}]`,
             `[rcmasked_${i}]${rLabel}overlay=0:0:shortest=1,trim=0:${rc.durationSec},setpts=PTS-STARTPTS+${rc.startSec}/TB[rcvid_${i}]`,
             `${mainCur}[rcvid_${i}]overlay=x=${px}:y=${py}:eof_action=pass:enable='between(t,${rc.startSec},${rc.endSec})'[withrc_${i}]`
@@ -2230,6 +2273,7 @@ export async function renderCapCutStyleReel({
       '-map', finalAudioLabel,
       '-c:v', 'libx264',
       '-preset', presetCfg.preset,
+      '-threads', '0',
       '-crf', presetCfg.crf,
       '-r', String(targetFps),
       '-pix_fmt', 'yuv420p',
