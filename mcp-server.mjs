@@ -749,10 +749,10 @@ const TOOLS = [
         cutaway_max_sec: { type: 'number', default: 3.5 },
         reaction_cues: {
           type: 'array',
-          description: 'Optional timed animated video reaction overlays for "Reaction Meme" style (auto-selected from /sdcard/A1 Memes if omitted): [{ clipPath, query, startSec, durationSec, position ("auto"|"bottom_left"|"bottom_right"|"upper_center"), mode ("auto"|"greenscreen"|"ai_cutout"|"circle_pip"), muteAudio, volume }]. Use mode:"ai_cutout" (or reaction_bg_remove:true) to AI-remove non-green-screen backgrounds cleanly!',
+          description: 'Optional timed animated video reaction overlays for "Reaction Meme" style (auto-selected from /sdcard/A1 Memes if omitted): [{ clipPath, query, startSec, durationSec, position ("auto"|"bottom_left"|"bottom_right"|"upper_center"), mode ("auto"|"greenscreen"|"ai_cutout"|"circle_pip"), muteAudio, volume }]. In mode:"auto" (with default reaction_bg_remove:true), clips that pass the AI matte cleanliness gate render as background-removed "ai_cutout" overlays, while hazy/cluttered clips automatically stay "circle_pip".',
           items: { type: 'object' }
         },
-        reaction_bg_remove: { type: 'boolean', default: false, description: 'If true, removes backgrounds from non-green-screen Reaction Meme overlay clips via RobustVideoMatting AI cutout (cached) instead of circular PiP' },
+        reaction_bg_remove: { type: 'boolean', default: true, description: 'Default true: prioritizes AI background removal ("ai_cutout") for non-green-screen Reaction Meme clips that pass edge cleanliness & base grounding checks, automatically falling back to "circle_pip" for clips that look cleaner framed inside a circle' },
         climax_text: { type: 'string', description: 'Optional punchy bold white outlined subtitle displayed inside lower video during final climax (e.g. "Hamla achanak se ho gaya 😂")' },
         climax_text_at_sec: { type: 'number', description: 'Optional timestamp (seconds) when climax_text appears (defaults to ~72% of main video duration)' },
         climax_text_duration_sec: { type: 'number', default: 3.5 },
@@ -1329,7 +1329,7 @@ async function handleMcpRequest(req) {
               cutawayClipQuery: args.cutaway_clip_query || '',
               cutawayMaxSec: args.cutaway_max_sec ?? 3.5,
               reactionCues: Array.isArray(args.reaction_cues) ? args.reaction_cues : null,
-              reactionBgRemove: args.reaction_bg_remove === true,
+              reactionBgRemove: args.reaction_bg_remove !== false,
               climaxText: args.climax_text || '',
               climaxTextAtSec: args.climax_text_at_sec ?? null,
               climaxTextDurationSec: args.climax_text_duration_sec ?? 3.5,

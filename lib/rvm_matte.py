@@ -119,6 +119,11 @@ def main():
     union_x0, union_y0 = tw, th
     union_x1, union_y1 = -1, -1
     kept = 0
+    fg_areas = []
+    mid_ratios = []
+    fg_confs = []
+    clean_frames = 0
+    last_crop_bottom_cov = []
 
     try:
         while True:
@@ -139,7 +144,22 @@ def main():
                 },
             )
 
-            alpha = np.clip(pha[0, 0] * 255.0, 0.0, 255.0).astype(np.uint8)
+            pha_f = np.clip(pha[0, 0], 0.0, 1.0)
+            fg_mask = pha_f >= 0.70
+            mid_mask = (pha_f >= 0.12) & (pha_f < 0.70)
+            nz_mask = pha_f >= 0.12
+
+            fg_area = float(fg_mask.mean())
+            mid_ratio = float(mid_mask.sum()) / max(1, int(nz_mask.sum()))
+            fg_conf = float(pha_f[fg_mask].mean()) if fg_mask.any() else 0.0
+            fg_areas.append(fg_area)
+            mid_ratios.append(mid_ratio)
+            if fg_mask.any():
+                fg_confs.append(fg_conf)
+            if mid_ratio <= 0.10 and fg_conf >= 0.980 and 0.14 <= fg_area <= 0.86:
+                clean_frames += 1
+
+            alpha = np.clip(pha_f * 255.0, 0.0, 255.0).astype(np.uint8)
             alpha[alpha < 14] = 0
             enc.stdin.write(alpha.tobytes())
 
@@ -149,6 +169,8 @@ def main():
                 union_y0 = min(union_y0, int(ys.min()))
                 union_x1 = max(union_x1, int(xs.max()))
                 union_y1 = max(union_y1, int(ys.max()))
+                row_y0 = max(0, int(ys.max()) - 3)
+                last_crop_bottom_cov.append(float((alpha[row_y0:int(ys.max()) + 1, int(xs.min()):int(xs.max()) + 1] >= 160).mean()))
             kept += 1
     finally:
         if dec.stdout:
@@ -172,6 +194,26 @@ def main():
     else:
         fx0, fy0, fw, fh = 0, 0, tw, th
 
+    mean_fg_area = float(np.mean(fg_areas)) if fg_areas else 0.0
+    mean_mid_ratio = float(np.mean(mid_ratios)) if mid_ratios else 1.0
+    mean_fg_conf = float(np.mean(fg_confs)) if fg_confs else 0.0
+    clean_share = float(clean_frames) / max(1, kept)
+    bot_cov = float(np.mean(last_crop_bottom_cov)) if last_crop_bottom_cov else 0.0
+
+    # Strict visual suitability gate: only keep ai_cutout when matte edges are sharp, well-grounded & uncluttered
+    reasons = []
+    if mean_mid_ratio > 0.088:
+        reasons.append(f"hazy_edges({mean_mid_ratio:.3f})")
+    if mean_fg_conf < 0.985:
+        reasons.append(f"low_fg_conf({mean_fg_conf:.3f})")
+    if mean_fg_area < 0.16 or mean_fg_area > 0.84:
+        reasons.append(f"fg_area_out_of_range({mean_fg_area:.3f})")
+    if clean_share < 0.72:
+        reasons.append(f"unstable_frames({clean_share:.2f})")
+    if bot_cov < 0.25:
+        reasons.append(f"weak_bottom_base({bot_cov:.2f})")
+    is_clean = len(reasons) == 0
+
     scale_x = cw / float(tw)
     scale_y = ch / float(th)
     src_fg_x = ensure_even(max(0, cx + int(round(fx0 * scale_x))), 0)
@@ -190,6 +232,15 @@ def main():
         "matteH": th,
         "matteCrop": {"x": int(fx0), "y": int(fy0), "w": int(fw), "h": int(fh)},
         "srcCrop": {"x": int(src_fg_x), "y": int(src_fg_y), "w": int(src_fg_w), "h": int(src_fg_h)},
+        "cutoutQuality": {
+            "isClean": bool(is_clean),
+            "fgAreaRatio": round(mean_fg_area, 3),
+            "midAlphaRatio": round(mean_mid_ratio, 3),
+            "fgConfidence": round(mean_fg_conf, 3),
+            "cleanFrameShare": round(clean_share, 3),
+            "bottomBaseCoverage": round(bot_cov, 3),
+            "rejectReasons": reasons,
+        },
     }
     with open(args.meta_out, "w", encoding="utf-8") as f:
         json.dump(meta, f)

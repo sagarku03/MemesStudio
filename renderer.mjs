@@ -1282,7 +1282,7 @@ const QUALITY_PRESETS = {
 async function prepareReactionCues({
   isReactionMemeStyle,
   reactionCues,
-  reactionBgRemove = false,
+  reactionBgRemove = true,
   plan,
   mainDuration,
   twistSec,
@@ -1405,16 +1405,18 @@ async function prepareReactionCues({
       cueDur,
       endSec,
       mode,
+      isExplicitAiCutout: isAiCutoutAlias,
       keyHex,
       position
     });
   }
 
-  // Stage 3: parallel face-tracking / crop-bounds / AI matte resolution + reuse Stage-1 speech RMS
+  // Stage 3: parallel face-tracking / crop-bounds / AI matte resolution + smart cutout-vs-circle quality gate
   return Promise.all(
     planned.map(async (p) => {
-      const { item, clipPath, cProbe, rawClipDur, win, clipStartSec, startSec, cueDur, endSec, keyHex, position } = p;
+      const { item, clipPath, cProbe, rawClipDur, win, clipStartSec, startSec, cueDur, endSec, keyHex, position, isExplicitAiCutout } = p;
       let resolvedMode = p.mode;
+      let cutoutQuality = null;
       const wantsAudio = Boolean(cProbe.hasAudio) && !(item?.muteAudio === true || item?.mute_audio === true);
       const hasWinLoudness = typeof win?.hasAudibleSpeech === 'boolean' && typeof win?.makeupDb === 'number';
 
@@ -1431,7 +1433,13 @@ async function prepareReactionCues({
               downsampleRatio: 0.75,
               cropBounds: lbCrop
             });
-            return { type: 'ai_cutout', data: aiMatte };
+            cutoutQuality = aiMatte?.cutoutQuality || null;
+            const isCleanCutout = cutoutQuality ? cutoutQuality.isClean !== false : true;
+            if (isExplicitAiCutout || isCleanCutout) {
+              return { type: 'ai_cutout', data: aiMatte };
+            }
+            // Auto fallback to clean circular PiP when BG removal has hazy halos or messy framing
+            resolvedMode = 'circle_pip';
           } catch (_) {
             resolvedMode = 'circle_pip';
           }
@@ -1469,6 +1477,7 @@ async function prepareReactionCues({
         endSec,
         position,
         mode: resolvedMode,
+        cutoutQuality,
         keyHex,
         activeCrop: visualRes.type === 'greenscreen' ? visualRes.data : null,
         faceTrack: visualRes.type === 'circle_pip' ? visualRes.data : null,
@@ -1506,7 +1515,7 @@ export async function renderCapCutStyleReel({
   excludeStickers = [],
   avoidRecentStickers = false,
   reactionCues = null,
-  reactionBgRemove = false,
+  reactionBgRemove = true,
   climaxText = '',
   climaxTextAtSec = null,
   climaxTextDurationSec = 3.5,
@@ -2411,6 +2420,7 @@ export async function renderCapCutStyleReel({
         endSec: c.endSec,
         position: c.position,
         mode: c.mode,
+        cutoutQuality: c.cutoutQuality || null,
         faceTrack: c.faceTrack ? {
           boxSize: c.faceTrack.boxSize,
           method: c.faceTrack.method,
